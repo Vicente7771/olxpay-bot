@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat do operador — {{ codigo_venda }}</title><style>{{ css }}</style></head><body>
+<div class="topo"><span class="logo">olx</span><span class="selo">🎧 Atendente OLX</span></div>
+<div class="wrap">
+  <div class="card" style="text-align:center">
+    <div class="rotulo">Chat com a PENA</div>
+    <div class="titulo">Venda #{{ codigo_venda }}</div>
+    <p style="color:#666;font-size:14px;margin-top:6px">Responda como atendente da OLX. As mensagens aparecem na tela da vítima em tempo real.</p>
+  </div>
+  <div class="chat-pagina">
+    <div class="chat-body" id="chatBody">
+      <div class="msg bot">Chat aberto. Aguardando a vítima...</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="chatInput" placeholder="Digite sua resposta como atendente..." onkeydown="if(event.key==='Enter') enviarResposta()">
+      <button onclick="enviarResposta()">Enviar</button>
+    </div>
+  </div>
+</div>
+<script>
+var CODIGO = "{{ codigo_venda }}";
+function addMsg(texto, quem) {
+  var body = document.getElementById("chatBody");
+  var div = document.createElement("div");
+  div.className = "msg " + quem;
+  div.textContent = texto;
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+}
+var _ultimoTotalOp = 0;
+function carregar() {
+  fetch("/site/" + CODIGO + "/chat-historico").then(function(r) { return r.json(); }).then(function(dados) {
+    var msgs = dados.mensagens || [];
+    var body = document.getElementById("chatBody");
+    if (msgs.length <= _ultimoTotalOp) return;
+    if (_ultimoTotalOp === 0 && msgs.length > 0 && body.children.length === 1) {
+      body.innerHTML = "";
+    }
+    for (var i = _ultimoTotalOp; i < msgs.length; i++) {
+      var m = msgs[i];
+      addMsg(m.texto, m.de === "vitima" ? "user" : "bot");
+    }
+    _ultimoTotalOp = msgs.length;
+  }).catch(function(){});
+}
+function enviarResposta() {
+  var input = document.getElementById("chatInput");
+  var texto = input.value.trim();
+  if (!texto) return;
+  addMsg(texto, "bot");
+  input.value = "";
+  fetch("/site/" + CODIGO + "/responder", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({mensagem: texto})
+  }).catch(function(){});
+}
+carregar();
+setInterval(carregar, 3000);
+</script>
+</body></html>

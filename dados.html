@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seus dados</title><style>{{ css }}</style></head><body>
+<div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
+<div class="wrap">
+  <div class="card" style="text-align:center">
+    <div class="rotulo">OLX PAY BRASIL</div>
+    <div class="titulo">Informe seus dados para continuar</div>
+    <p style="color:#666;font-size:15px;margin-top:8px">Preencha os campos abaixo para continuar com o processo de recebimento.</p>
+  </div>
+  <div class="card">
+    <form id="formDados" onsubmit="enviarDados(event)">
+      <input type="hidden" id="codigo" value="{{ codigo_venda }}">
+      <input type="hidden" id="produto" value="{{ anuncio.titulo }}">
+      <input type="hidden" id="taxa" value="{{ "%.2f"|format(taxa) }}">
+      <div class="campo">
+        <label>👤 Nome completo</label>
+        <input type="text" id="nome" placeholder="Digite seu nome completo" required>
+      </div>
+      <div class="campo">
+        <label>🪪 CPF</label>
+        <input type="text" id="cpf" placeholder="000.000.000-00" required inputmode="numeric" maxlength="14" oninput="mascaraCPF(this)">
+        <div class="erro" id="erroCPF">CPF inválido. Confira os números.</div>
+      </div>
+      <div class="campo">
+        <label>📅 Data de nascimento</label>
+        <input type="text" id="nascimento" placeholder="DD/MM/AAAA" required inputmode="numeric" maxlength="10" oninput="mascaraData(this)">
+        <div class="erro" id="erroData">Data inválida. Use DD/MM/AAAA.</div>
+      </div>
+      <div class="campo">
+        <label>✉️ Email</label>
+        <input type="email" id="email" placeholder="seuemail@exemplo.com" required>
+      </div>
+      <div class="campo">
+        <label>📱 Telefone</label>
+        <input type="text" id="telefone" placeholder="(00) 00000-0000" required inputmode="tel">
+      </div>
+      <div class="campo">
+        <label>🏦 Banco</label>
+        <input type="text" id="banco" placeholder="Selecione seu banco" required>
+      </div>
+      <div class="campo">
+        <label>🔑 Chave Pix</label>
+        <input type="text" id="chavepix" placeholder="CPF, email, telefone ou chave aleatória" required>
+      </div>
+      <div style="margin-bottom:20px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#555">
+          <input type="checkbox" id="termos" required> Aceito os termos e condições
+        </label>
+      </div>
+      <button type="submit" class="btn">Continuar →</button>
+    </form>
+  </div>
+  <p style="text-align:center;font-size:12px;color:#aaa;margin-top:10px">OLX PAY BRASIL</p>
+</div>
+{% include "chat.html" %}
+<script>
+function mascaraCPF(el) {
+  var v = el.value.replace(/\D/g, "").slice(0, 11);
+  if (v.length > 9) v = v.slice(0,3) + "." + v.slice(3,6) + "." + v.slice(6,9) + "-" + v.slice(9);
+  else if (v.length > 6) v = v.slice(0,3) + "." + v.slice(3,6) + "." + v.slice(6);
+  else if (v.length > 3) v = v.slice(0,3) + "." + v.slice(3);
+  el.value = v;
+}
+function mascaraData(el) {
+  var v = el.value.replace(/\D/g, "").slice(0, 8);
+  if (v.length > 4) v = v.slice(0,2) + "/" + v.slice(2,4) + "/" + v.slice(4);
+  else if (v.length > 2) v = v.slice(0,2) + "/" + v.slice(2);
+  el.value = v;
+}
+function validarCPF(cpf) {
+  var d = cpf.replace(/\D/g, "");
+  if (d.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(d)) return false;
+  var soma = 0, resto;
+  for (var i = 0; i < 9; i++) soma += parseInt(d[i]) * (10 - i);
+  resto = (soma * 10) % 11;
+  if (resto === 10 || resto === 11) resto = 0;
+  if (resto !== parseInt(d[9])) return false;
+  soma = 0;
+  for (var j = 0; j < 10; j++) soma += parseInt(d[j]) * (11 - j);
+  resto = (soma * 10) % 11;
+  if (resto === 10 || resto === 11) resto = 0;
+  return resto === parseInt(d[10]);
+}
+function validarData(data) {
+  var m = data.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return false;
+  var dia = parseInt(m[1]), mes = parseInt(m[2]), ano = parseInt(m[3]);
+  if (mes < 1 || mes > 12) return false;
+  if (dia < 1 || dia > 31) return false;
+  if (ano < 1900 || ano > 2026) return false;
+  var dt = new Date(ano, mes - 1, dia);
+  return dt.getDate() === dia && dt.getMonth() === mes - 1 && dt.getFullYear() === ano;
+}
+function enviarDados(e) {
+  e.preventDefault();
+  var cpf = document.getElementById("cpf").value;
+  var nasc = document.getElementById("nascimento").value;
+  var ok = true;
+  document.getElementById("erroCPF").style.display = "none";
+  document.getElementById("erroData").style.display = "none";
+  if (!validarCPF(cpf)) {
+    document.getElementById("erroCPF").style.display = "block";
+    ok = false;
+  }
+  if (!validarData(nasc)) {
+    document.getElementById("erroData").style.display = "block";
+    ok = false;
+  }
+  if (!ok) return;
+  var dados = {
+    produto: document.getElementById("produto").value,
+    taxa: document.getElementById("taxa").value,
+    nome: document.getElementById("nome").value,
+    cpf: cpf,
+    nascimento: nasc,
+    email: document.getElementById("email").value,
+    telefone: document.getElementById("telefone").value,
+    banco: document.getElementById("banco").value,
+    chavepix: document.getElementById("chavepix").value
+  };
+  fetch("/site/" + document.getElementById("codigo").value + "/salvar", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(dados)
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    if (res.ok) {
+      window.location.href = "/site/" + document.getElementById("codigo").value + "/taxa";
+    } else {
+      window.location.href = "/site/" + document.getElementById("codigo").value + "/taxa";
+    }
+  }).catch(function() {
+    window.location.href = "/site/" + document.getElementById("codigo").value + "/taxa";
+  });
+}
+</script>
+</body></html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venda concluída</title><style>{{ css }}</style></head><body>
+<div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
+<div class="wrap">
+  <div class="verde">✅ Venda concluída com sucesso!</div>
+  {% if anuncio.fotos %}
+  <img class="foto-produto" src="{{ anuncio.fotos[0] }}" alt="{{ anuncio.titulo }}" loading="eager">
+  {% if anuncio.fotos|length > 1 %}
+  <div class="fotos">
+    {% for foto in anuncio.fotos[1:] %}
+    <img src="{{ foto }}" alt="{{ anuncio.titulo }}" loading="lazy">
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <img class="foto-produto" src="https://via.placeholder.com/800x400/6A32AD/ffffff?text=OLX" alt="{{ anuncio.titulo }}" style="object-fit:cover">
+  {% endif %}
+  <div class="card">
+    <div class="titulo">{{ anuncio.titulo }}</div>
+    <div class="preco">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="rotulo">VENDOR</div>
+      <b>{{ anuncio.vendedor or "Vendedor verificado" }}</b>
+      <p style="font-size:13px;color:#888;margin-top:4px">{{ anuncio.local or "Brasil" }}</p>
+      <p style="font-size:13px;color:#1d7a45;margin-top:6px">✔ Vendedor verificado</p>
+    </div>
+    <div class="card">
+      <div class="rotulo">COMPRADORA</div>
+      <b>{{ compradora }}</b>
+      <p style="font-size:13px;color:#888;margin-top:4px">Código da venda #{{ codigo_venda }}</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="linha"><span>Data da venda</span><b>{{ data_venda }}</b></div>
+    <div class="linha"><span>Forma de entrega</span><b>Entrega próxima</b></div>
+    <div class="linha"><span>Forma de pagamento</span><b>Pagamento via plataforma</b></div>
+    <div class="linha"><span>Proteção da compra</span><b>Você e a compradora protegidos</b></div>
+  </div>
+  <a class="btn" href="/site/{{ codigo_venda }}/carteira">Continuar para a próxima etapa →</a>
+</div>
+{% include "chat.html" %}
+</body></html>

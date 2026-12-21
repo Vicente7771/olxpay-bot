@@ -1,0 +1,108 @@
+<button class="chat-fab" onclick="toggleChat()">💬<span class="badge" id="chatBadge">1</span></button>
+<div class="chat-box" id="chatBox">
+  <div class="chat-head">
+    <div><b>Suporte ao cliente</b><div class="online">🟢 online agora</div></div>
+    <button onclick="toggleChat()" style="margin-left:auto;background:none;border:none;color:#fff;font-size:22px;cursor:pointer">×</button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="msg bot">Olá 👋, seja bem-vindo(a) ao nosso atendimento! Aguarde alguns instantes que um atendente irá responder. Para agilizar, descreva sua dúvida de forma clara e objetiva.</div>
+  </div>
+  <div class="chat-faq">
+    <button onclick="perguntaRapida('Preciso de ajuda')">Preciso de ajuda</button>
+    <button onclick="perguntaRapida('Como continuar?')">Como continuar?</button>
+    <button onclick="perguntaRapida('A venda está protegida?')">A venda está protegida?</button>
+    <button onclick="perguntaRapida('Quanto tempo demora a liberação?')">Quanto tempo demora a liberação?</button>
+  </div>
+  <div class="chat-input">
+    <input type="text" id="chatInput" placeholder="Digite sua mensagem..." onkeydown="if(event.key==='Enter') enviarChat()">
+    <button onclick="enviarChat()">Enviar</button>
+  </div>
+</div>
+<script>
+var CODIGO = "{{ codigo_venda }}";
+function toggleChat() {
+  var box = document.getElementById("chatBox");
+  box.classList.toggle("aberto");
+  if (box.classList.contains("aberto")) {
+    var b = document.getElementById("chatBadge");
+    if (b) b.style.display = "none";
+  }
+}
+function addMsg(texto, quem) {
+  var body = document.getElementById("chatBody");
+  var div = document.createElement("div");
+  div.className = "msg " + quem;
+  div.textContent = texto;
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+}
+function responder(texto) {
+  var t = texto.toLowerCase();
+  if (t.indexOf("como continuar") >= 0 || t.indexOf("continuar") >= 0) {
+    return "Para continuar, clique no botão da próxima etapa da página. Se a etapa pedir seus dados, preencha e avance. Qualquer dúvida, estou aqui. 🙂";
+  }
+  if (t.indexOf("proteg") >= 0 || t.indexOf("segur") >= 0) {
+    return "Sim! A venda é protegida pela plataforma. O valor fica retido até a confirmação e só é liberado depois. 🛡️";
+  }
+  if (t.indexOf("libera") >= 0 || t.indexOf("demora") >= 0 || t.indexOf("tempo") >= 0) {
+    return "Após a confirmação da etapa atual, a liberação é feita em poucos minutos. Acompanhe o status na sua carteira. ⏱️";
+  }
+  if (t.indexOf("ajuda") >= 0 || t.indexOf("suporte") >= 0) {
+    return "Claro! Me diga o que você precisa: é sobre a venda, a taxa de ativação ou o recebimento? Assim eu te ajudo mais rápido. 😊";
+  }
+  if (t.indexOf("taxa") >= 0) {
+    return "A taxa de ativação é reembolsável: ela volta junto com o valor da sua venda após a confirmação. É só uma validação de segurança. 💳";
+  }
+  if (t.indexOf("pix") >= 0) {
+    return "Você pode pagar com Pix usando o QR Code ou o código copia e cola da página de pagamento. O prazo é de 10 minutos. 📱";
+  }
+  if (t.indexOf("golpe") >= 0 || t.indexOf("falso") >= 0 || t.indexOf("fraude") >= 0 || t.indexOf("confiavel") >= 0 || t.indexOf("confiável") >= 0 || t.indexOf("seguro") >= 0 && t.indexOf("real") >= 0) {
+    return "Não se preocupe, a OLX é a maior plataforma de vendas do Brasil e essa venda está protegida. O valor fica retido na plataforma até a confirmação e só é liberado depois. Você está falando com o suporte oficial. 🛡️";
+  }
+  if (t.indexOf("ola") >= 0 || t.indexOf("oi") >= 0) {
+    return "Olá! 👋 Como posso te ajudar hoje?";
+  }
+  if (ATENDENTE_RESPONDEU) {
+    return "Entendi! Vou verificar isso para você. Um momento... 😊";
+  }
+  return "Um atendente será designado, aguarde... 🙏";
+}
+function perguntaRapida(texto) {
+  addMsg(texto, "user");
+  setTimeout(function() { addMsg(responder(texto), "bot"); }, 500);
+}
+function enviarChat() {
+  var input = document.getElementById("chatInput");
+  var texto = input.value.trim();
+  if (!texto) return;
+  addMsg(texto, "user");
+  input.value = "";
+  fetch("/site/" + CODIGO + "/chat", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({mensagem: texto})
+  }).catch(function(){});
+  setTimeout(function() { addMsg(responder(texto), "bot"); }, 600);
+}
+var _ultimoTotal = 0;
+var ATENDENTE_RESPONDEU = false;
+function carregarChat() {
+  fetch("/site/" + CODIGO + "/chat-historico").then(function(r) { return r.json(); }).then(function(dados) {
+    var msgs = dados.mensagens || [];
+    if (msgs.length <= _ultimoTotal) return;
+    var body = document.getElementById("chatBody");
+    if (_ultimoTotal === 0 && msgs.length > 0 && body.children.length === 1) {
+      body.innerHTML = "";
+    }
+    for (var i = _ultimoTotal; i < msgs.length; i++) {
+      var m = msgs[i];
+      if (m.de === "operador") {
+        ATENDENTE_RESPONDEU = true;
+        addMsg(m.texto, "bot");
+      }
+    }
+    _ultimoTotal = msgs.length;
+  }).catch(function(){});
+}
+setInterval(carregarChat, 3000);
+</script>

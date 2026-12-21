@@ -1,0 +1,11 @@
+python-telegram-bot==21.6
+requests
+beautifulsoup4
+lxml
+qrcode[pil]
+Pillow
+Jinja2
+Flask
+apify-client
+reportlab
+python-dotenv

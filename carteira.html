@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carteira OLX Pay</title><style>{{ css }}</style></head><body>
+<div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
+<div class="wrap">
+  <div class="carteira">
+    <div class="rotulo">Saldo disponível</div>
+    <div class="saldo">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
+    <p style="opacity:.85;font-size:14px">liberação após confirmação</p>
+    <p style="margin-top:8px;font-size:13px">✔ verificado</p>
+  </div>
+  <div class="btns-carteira">
+    <button class="btn-carteira" onclick="alert('Recebimento em andamento. Continue o processo.')">⬇ Receber</button>
+    <button class="btn-carteira" onclick="alert('Saque disponível após a liberação do valor.')">⬆ Sacar</button>
+  </div>
+  <a class="btn btn-laranja" href="/site/{{ codigo_venda }}/dados">Continuar recebimento</a>
+
+  <div class="card" style="margin-top:14px">
+    <div class="rotulo">Sua conta de recebimento</div>
+    <b>Carteira Pay + app financeiro</b>
+    <p style="font-size:13px;color:#888;margin-top:4px">Banco Digital •••• 1234</p>
+    <p style="font-size:13px;color:#1d7a45;margin-top:6px">✔ ativa</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <span style="background:#e8f5ee;color:#1d7a45;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700">🛡️ Venda protegida</span>
+      <span style="background:#e8f5ee;color:#1d7a45;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700">🎧 Suporte ativo</span>
+      <span style="background:#e8f5ee;color:#1d7a45;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700">🔒 Validação segura</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="rotulo">Recebimento em andamento</div>
+    <b>{{ anuncio.titulo }}</b>
+    <p style="font-size:13px;color:#1d7a45;margin-top:4px">✔ Venda concluída</p>
+    <div class="preco" style="font-size:22px">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
+    <p style="font-size:13px;color:#888">Aguardando liberação</p>
+    <div class="progresso">
+      <div class="etapa feito"><div class="bolinha">✓</div><p>Pagamento aprovado</p></div>
+      <div class="etapa feito"><div class="bolinha">✓</div><p>Proteção ativa</p></div>
+      <div class="etapa atual"><div class="bolinha"></div><p>Aguardando confirmação</p></div>
+      <div class="etapa"><div class="bolinha"></div><p>Liberação do valor</p></div>
+    </div>
+    <div style="background:#f7f3ff;border-radius:16px;padding:14px;margin-top:14px">
+      <b>Organize seu recebimento</b>
+      <p style="font-size:13px;color:#666;margin:4px 0 8px">Acompanhe a etapa atual e continue o processo quando necessário.</p>
+      <a href="/site/{{ codigo_venda }}/dados" style="color:#6A32AD;font-weight:700;text-decoration:none">Continuar →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="rotulo" style="color:#6A32AD">Tudo sob controle para você</div>
+    <div class="item-lista"><div class="icone">🛡️</div><div><b>Venda protegida</b><p>Processo guiado com acompanhamento.</p></div></div>
+    <div class="item-lista"><div class="icone">🔒</div><div><b>Recebimento seguro</b><p>Valor protegido até a conclusão.</p></div></div>
+    <div class="item-lista"><div class="icone">🎧</div><div><b>Suporte disponível</b><p>Atendimento pronto para orientar.</p></div></div>
+    <div class="item-lista"><div class="icone">🔄</div><div><b>Validação em andamento</b><p>Dados revisados antes da liberação.</p></div></div>
+  </div>
+</div>
+{% include "chat.html" %}
+</body></html>
