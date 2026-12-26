@@ -41,6 +41,11 @@ def index():
     return "olx pay", 200
 
 
+@app.route("/site/<codigo>/")
+def venda_barra(codigo):
+    return send_from_directory(_caminho_venda(codigo), "venda.html")
+
+
 @app.route("/site/<codigo>")
 def venda(codigo):
     return send_from_directory(_caminho_venda(codigo), "venda.html")
