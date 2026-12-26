@@ -58,7 +58,10 @@ function mascaraCPF(el){
 }
 function mascaraData(el){
   var d = soDigitos(el.value).slice(0,8);
-  el.value = d.replace(/(\d{2})(\d)/,"$1/$2").replace(/(\d{2})(\d{2})(\d)/,"$1/$2/$3");
+  var out = d.slice(0,2);
+  if (d.length > 2) out += "/" + d.slice(2,4);
+  if (d.length > 4) out += "/" + d.slice(4,8);
+  el.value = out;
 }
 function mascaraTel(el){
   var d = soDigitos(el.value).slice(0,11);
