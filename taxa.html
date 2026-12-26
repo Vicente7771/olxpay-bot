@@ -1,33 +1,28 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Taxa de Ativação</title><style>{{ css }}</style></head><body>
+<title>Taxa de ativação</title><style>{{ css }}</style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
-  <div class="taxa-card">
-    <span class="selo">CONFIRMAÇÃO SEGURA</span>
-    <div class="titulo" style="color:#fff">Confirmação de Taxa de Ativação</div>
-    <p style="opacity:.9;font-size:15px;max-width:480px;margin:0 auto">
-      Para finalizar sua transação com segurança, é necessário o pagamento de uma
-      taxa de validação que será <b>totalmente reembolsada</b> junto com o valor da sua venda.
-    </p>
-    <div class="valor">R$ {{ "%.2f"|format(taxa) }}</div>
-    <p style="opacity:.85;font-size:14px">Reembolsável · liberação automática após a venda</p>
-  </div>
-  <div class="verde">🔒 Transação protegida pelo sistema de segurança OLX</div>
+  <div class="verde">✅ Venda protegida pela OLX Pay</div>
   <div class="card">
-    <div class="rotulo">POR QUE ESTA TAXA EXISTE?</div>
-    <div class="motivos">
-      <div class="motivo"><span class="num">01</span><div><b>Proteção contra fraudes</b><p>Uma medida de segurança para proteger compradores e vendedores de transações fraudulentas e golpes online.</p></div></div>
-      <div class="motivo"><span class="num">02</span><div><b>Validação da conta</b><p>Vendedores sem histórico suficiente na plataforma precisam validar sua conta através deste procedimento.</p></div></div>
-      <div class="motivo"><span class="num">03</span><div><b>Garantia bancária</b><p>Confirma que os dados de recebimento estão ativos e prontos para receber o valor da venda automaticamente.</p></div></div>
-      <div class="motivo"><span class="num">04</span><div><b>100% reembolsável</b><p>O valor é devolvido junto com o valor da venda imediatamente após a entrega.</p></div></div>
-      <div class="motivo"><span class="num">05</span><div><b>Liberação imediata</b><p>Após o pagamento, sua venda é liberada na hora e o comprador recebe a confirmação automaticamente.</p></div></div>
-    </div>
+    <div class="titulo">{{ anuncio.titulo }}</div>
+    <div class="preco">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
   </div>
-  <a class="btn" href="/site/{{ codigo_venda }}/pagamento">Prosseguir com o Pagamento →</a>
-  <p style="text-align:center;font-size:13px;color:#888;margin-top:10px">
-    Esta taxa será retornada em até 10 minutos após o pagamento.
-  </p>
+  <div class="card">
+    <h3 style="margin-top:0">Taxa de ativação da OLX Pay</h3>
+    <p style="font-size:14px;color:#444">Para liberar o valor da venda na sua conta, é necessário ativar a sua conta OLX Pay com uma taxa única de:</p>
+    <div class="preco">R$ {{ "%.2f"|format(taxa) }}</div>
+    <ol style="font-size:14px;color:#444;padding-left:20px">
+      <li>Protege o vendedor contra compras falsas e golpes</li>
+      <li>Garante que o comprador é real antes de liberar o pagamento</li>
+      <li>A taxa é <b>reembolsável</b> após a primeira venda confirmada</li>
+      <li>Ativação imediata após o pagamento via Pix</li>
+      <li>Sem essa ativação, o valor da venda fica retido na plataforma</li>
+    </ol>
+    <div class="linha"><span>Código da venda</span><b>#{{ codigo_venda }}</b></div>
+    <div class="linha"><span>Compradora</span><b>{{ compradora }}</b></div>
+  </div>
+  <a class="btn" href="dados">Continuar →</a>
 </div>
 {% include "chat.html" %}
 </body></html>
