@@ -256,6 +256,16 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         print(f"[bot] recibo falhou: {e}")
 
+    chat_origem = None
+    try:
+        chat_origem = update.effective_chat.id
+    except Exception:
+        chat_origem = None
+    with open(os.path.join(pasta, "venda_info.json"), "w", encoding="utf-8") as f:
+        json.dump({"chat_id": chat_origem, "compradora": compradora,
+                   "titulo": anuncio.titulo, "preco": anuncio.preco, "taxa": taxa},
+                  f, ensure_ascii=False, indent=2)
+
     ctx = dict(anuncio=anuncio, compradora=compradora, codigo_venda=codigo,
                data_venda=data_venda, taxa=taxa, pix_code=pix_code)
     for nome in ("venda", "taxa", "dados", "pagamento"):
@@ -353,8 +363,17 @@ async def checar_eventos(app):
                     texto = f"📋 <b>COPIOU O PIX</b>\n📦 Código: <b>{codigo}</b>\n🕒 {quando}"
                 else:
                     continue
+                # Vai pro grupo/chat onde essa venda foi feita (fallback: CHAT_OPERADOR)
+                destino = CHAT_OPERADOR
                 try:
-                    await app.bot.send_message(chat_id=CHAT_OPERADOR, text=texto, parse_mode="HTML")
+                    info_path = os.path.join(OUT, codigo, "venda_info.json")
+                    if os.path.exists(info_path):
+                        with open(info_path, encoding="utf-8") as f:
+                            destino = json.load(f).get("chat_id") or CHAT_OPERADOR
+                except Exception:
+                    pass
+                try:
+                    await app.bot.send_message(chat_id=destino, text=texto, parse_mode="HTML")
                 except Exception as e:
                     print(f"[eventos] erro ao avisar: {e}")
             vistos[codigo] = len(eventos)
