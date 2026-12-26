@@ -42,8 +42,10 @@ def _item_para_anuncio(it: dict, url_original: str) -> Anuncio:
     a = Anuncio()
     a.url = it.get("url") or url_original
     a.titulo = (it.get("title") or "").strip()
-    a.preco = float(it.get("price") or 0)
-    # Fotos: tenta todos os campos possiveis do actor
+    try:
+        a.preco = float(it.get("price") or 0)
+    except Exception:
+        a.preco = 0.0
     fotos = it.get("photos") or it.get("images") or it.get("imageUrls") or []
     if isinstance(fotos, str):
         fotos = [fotos]
@@ -67,25 +69,35 @@ def _rodar_actor(run_input: dict) -> list:
     return list(client.dataset(run.default_dataset_id).iterate_items())
 
 
-def scrape_apify(url: str) -> Anuncio:
-    lid = _listing_id(url)
-    slug = _slug(url)
-    if not slug:
-        raise RuntimeError("Nao consegui extrair o slug do link.")
-    items = _rodar_actor({
-        "searchQueries": [slug],
-        "maxResults": 3,
-        "enrichDetails": True,
-    })
-    escolhido = None
+def _escolher(items: list, lid: str, url: str):
     for it in items:
         if str(it.get("listingId")) == lid:
-            escolhido = it
-            break
-    if not escolhido and items:
-        escolhido = items[0]
+            return it
+    return items[0] if items else None
+
+
+def scrape_apify(url: str) -> Anuncio:
+    if not APIFY_TOKEN:
+        raise RuntimeError("APIFY_TOKEN vazio - atualize nas variaveis do Render")
+    lid = _listing_id(url)
+    slug = _slug(url)
+    items = []
+    if slug:
+        items = _rodar_actor({
+            "searchQueries": [slug],
+            "maxResults": 3,
+            "enrichDetails": True,
+        })
+    if not items:
+        # 2a tentativa: o link direto (a OLX as vezes ignora a busca por slug)
+        items = _rodar_actor({
+            "searchUrls": [url],
+            "maxResults": 1,
+            "enrichDetails": True,
+        })
+    escolhido = _escolher(items, lid, url)
     if not escolhido:
-        raise RuntimeError("Apify nao retornou itens.")
+        raise RuntimeError("Apify nao retornou nenhum anuncio - token expirado?")
     anuncio = _item_para_anuncio(escolhido, url)
     if not anuncio.fotos:
         try:
@@ -136,9 +148,11 @@ def scrape_local(url: str) -> Anuncio:
 def scrape(url: str) -> Anuncio:
     if APIFY_TOKEN:
         try:
-            return scrape_apify(url)
+            anuncio = scrape_apify(url)
+            if anuncio.titulo:
+                return anuncio
         except Exception as e:
-            print(f"[scraper] Apify falhou ({e}), usando fallback local...")
+            print(f"[scraper] Apify falhou ({e}), tentando local...")
     return scrape_local(url)
 
 
