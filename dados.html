@@ -1,6 +1,11 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dados</title><style>{{ css }}</style></head><body>
+<title>Dados</title><style>{{ css }}</style>
+<style>
+.erro{display:none;color:#c00;font-size:13px;margin-top:4px;font-weight:600}
+.erro.visivel{display:block}
+input.invalido{border-color:#c00 !important}
+</style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
   <div class="verde">✅ Etapa de pagamento</div>
@@ -9,32 +14,114 @@
     <div class="preco">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
     <p style="font-size:14px;color:#666;margin-top:6px">Taxa de ativação: R$ {{ "%.2f"|format(taxa) }}</p>
   </div>
-  <form class="card" id="formDados">
+  <form class="card" id="formDados" novalidate>
     <input type="hidden" name="produto" value="{{ anuncio.titulo }}">
     <input type="hidden" name="taxa" value="{{ taxa }}">
-    <label>Nome completo<input name="nome" required placeholder="Nome completo"></label>
-    <label>CPF<input name="cpf" required placeholder="000.000.000-00"></label>
-    <label>Data de nascimento<input name="nascimento" required placeholder="DD/MM/AAAA"></label>
-    <label>E-mail<input name="email" type="email" required placeholder="seu@email.com"></label>
-    <label>Telefone / WhatsApp<input name="telefone" required placeholder="(00) 00000-0000"></label>
-    <label>Banco<input name="banco" required placeholder="Ex: Bradesco"></label>
-    <label>Chave Pix<input name="chavepix" required placeholder="Sua chave Pix"></label>
-    <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="termos" required style="margin-top:3px"> Aceito os termos da OLX Pay</label>
+    <label>Nome completo
+      <input name="nome" required placeholder="Nome completo" autocomplete="name">
+      <span class="erro" data-erro="nome">Digite seu nome completo (nome e sobrenome).</span>
+    </label>
+    <label>CPF
+      <input name="cpf" required inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off">
+      <span class="erro" data-erro="cpf">CPF inválido. Digite os 11 números do CPF (ex: 123.456.789-09).</span>
+    </label>
+    <label>Data de nascimento
+      <input name="nascimento" required inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off">
+      <span class="erro" data-erro="nascimento">Data inválida. Use o formato DD/MM/AAAA, ex: 12/05/1990.</span>
+    </label>
+    <label>E-mail
+      <input name="email" type="email" required placeholder="seu@email.com" autocomplete="email">
+      <span class="erro" data-erro="email">Digite um e-mail válido.</span>
+    </label>
+    <label>Telefone / WhatsApp
+      <input name="telefone" required inputmode="tel" placeholder="(11) 99999-9999" maxlength="16" autocomplete="tel">
+      <span class="erro" data-erro="telefone">Telefone inválido. Use DDD + número, ex: (11) 99999-9999.</span>
+    </label>
+    <label>Banco
+      <input name="banco" required placeholder="Ex: Bradesco">
+      <span class="erro" data-erro="banco">Informe o banco.</span>
+    </label>
+    <label>Chave Pix
+      <input name="chavepix" required placeholder="Sua chave Pix">
+      <span class="erro" data-erro="chavepix">Informe sua chave Pix.</span>
+    </label>
+    <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="termos" required style="margin-top:3px;width:auto"> Aceito os termos da OLX Pay</label>
     <button class="btn" type="submit">Continuar</button>
   </form>
 </div>
 <script>
-document.getElementById("formDados").addEventListener("submit", async function (e) {
+// ---- Máscaras ----
+function soDigitos(v){ return (v||"").replace(/\D/g,""); }
+function mascaraCPF(el){
+  var d = soDigitos(el.value).slice(0,11);
+  el.value = d.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2");
+}
+function mascaraData(el){
+  var d = soDigitos(el.value).slice(0,8);
+  el.value = d.replace(/(\d{2})(\d)/,"$1/$2").replace(/(\d{2})(\d{2})(\d)/,"$1/$2/$3");
+}
+function mascaraTel(el){
+  var d = soDigitos(el.value).slice(0,11);
+  if (d.length > 2) d = d.replace(/^(\d{2})(\d)/, "($1) $2");
+  if (d.length > 9) d = d.replace(/(\d{5})(\d{1,4})$/, "$1-$2");
+  else if (d.length > 8) d = d.replace(/(\d{4})(\d{1,4})$/, "$1-$2");
+  el.value = d;
+}
+// ---- Validações ----
+function cpfValido(v){
+  var d = soDigitos(v);
+  if (d.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(d)) return false;
+  function dv(nums, peso){ var s=0; for(var i=0;i<nums.length;i++) s += nums[i]*(peso-i); var r=(s*10)%11; return r===10?0:r; }
+  var n = d.split("").map(Number);
+  return dv(n.slice(0,9),10) === n[9] && dv(n.slice(0,10),9) === n[10];
+}
+function dataValida(v){
+  var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||"");
+  if (!m) return false;
+  var dia=+m[1], mes=+m[2], ano=+m[3];
+  if (mes<1||mes>12||dia<1||ano<1900||ano>new Date().getFullYear()) return false;
+  var dt = new Date(ano, mes-1, dia);
+  return dt.getDate()===dia && dt.getMonth()===mes-1 && dt.getFullYear()===ano && dt <= new Date();
+}
+function telValido(v){
+  var d = soDigitos(v);
+  if (d.length!==10 && d.length!==11) return false;
+  var ddd = +d.slice(0,2);
+  if (ddd<11||ddd>99) return false;
+  if (d.length===11 && d[2]!=="9") return false; // celular precisa do 9
+  return true;
+}
+function marcar(campo, ok){
+  campo.classList.toggle("invalido", !ok);
+  var erro = document.querySelector('[data-erro="'+campo.name+'"]');
+  if (erro) erro.classList.toggle("visivel", !ok);
+  return ok;
+}
+var form = document.getElementById("formDados");
+var cpfEl = form.querySelector('[name="cpf"]');
+var dataEl = form.querySelector('[name="nascimento"]');
+var telEl = form.querySelector('[name="telefone"]');
+cpfEl.addEventListener("input", function(){ mascaraCPF(cpfEl); });
+dataEl.addEventListener("input", function(){ mascaraData(dataEl); });
+telEl.addEventListener("input", function(){ mascaraTel(telEl); });
+form.addEventListener("submit", async function(e){
   e.preventDefault();
+  var ok = true;
+  ok = marcar(form.nome, form.nome.value.trim().split(/\s+/).length >= 2) && ok;
+  ok = marcar(cpfEl, cpfValido(cpfEl.value)) && ok;
+  ok = marcar(dataEl, dataValida(dataEl.value)) && ok;
+  ok = marcar(form.email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.value.trim())) && ok;
+  ok = marcar(telEl, telValido(telEl.value)) && ok;
+  ok = marcar(form.banco, !!form.banco.value.trim()) && ok;
+  ok = marcar(form.chavepix, !!form.chavepix.value.trim()) && ok;
+  if (!form.termos.checked) { form.termos.focus(); return; }
+  if (!ok) return;
   var dados = {};
-  new FormData(this).forEach(function (v, k) { dados[k] = v; });
+  new FormData(form).forEach(function(v,k){ dados[k]=v; });
   try {
-    await fetch("salvar", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(dados)
-    });
-  } catch (err) {}
+    await fetch("salvar", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(dados)});
+  } catch(err) {}
   window.location.href = "pagamento";
 });
 </script>

@@ -1,28 +1,45 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Taxa de ativação</title><style>{{ css }}</style></head><body>
+<title>Taxa de ativação</title><style>{{ css }}</style>
+<style>
+.motivos{list-style:none;padding:0;margin:0}
+.motivos li{padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:14px;color:#444;display:flex;gap:10px}
+.motivos li:last-child{border-bottom:0}
+.aviso{background:#fff4e0;border:1px solid #ffd98a;color:#7a5200;padding:12px;border-radius:10px;font-size:14px;margin-bottom:14px}
+</style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
   <div class="verde">✅ Venda protegida pela OLX Pay</div>
   <div class="card">
     <div class="titulo">{{ anuncio.titulo }}</div>
     <div class="preco">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
+    <p style="font-size:13px;color:#888;margin-top:4px">{{ anuncio.vendedor or "Vendedor verificado" }} • {{ anuncio.local or "Brasil" }}</p>
+  </div>
+  <div class="card taxa-card">
+    <div class="rotulo">TAXA DE ATIVAÇÃO OLX PAY</div>
+    <div class="preco">R$ {{ "%.2f"|format(taxa) }}</div>
+    <p style="font-size:14px;color:#666;margin-top:6px">Pagamento único via Pix para liberar o valor da venda.</p>
   </div>
   <div class="card">
-    <h3 style="margin-top:0">Taxa de ativação da OLX Pay</h3>
-    <p style="font-size:14px;color:#444">Para liberar o valor da venda na sua conta, é necessário ativar a sua conta OLX Pay com uma taxa única de:</p>
-    <div class="preco">R$ {{ "%.2f"|format(taxa) }}</div>
-    <ol style="font-size:14px;color:#444;padding-left:20px">
-      <li>Protege o vendedor contra compras falsas e golpes</li>
-      <li>Garante que o comprador é real antes de liberar o pagamento</li>
-      <li>A taxa é <b>reembolsável</b> após a primeira venda confirmada</li>
-      <li>Ativação imediata após o pagamento via Pix</li>
-      <li>Sem essa ativação, o valor da venda fica retido na plataforma</li>
-    </ol>
+    <div class="linha"><span>Valor da venda</span><b>R$ {{ "%.2f"|format(anuncio.preco) }}</b></div>
+    <div class="linha"><span>Taxa de ativação</span><b>R$ {{ "%.2f"|format(taxa) }}</b></div>
+    <div class="linha"><span>Total a pagar agora</span><b style="color:#6A32AD">R$ {{ "%.2f"|format(taxa) }}</b></div>
+    <div class="linha"><span>Valor a receber</span><b style="color:#1d7a45">R$ {{ "%.2f"|format(anuncio.preco) }}</b></div>
     <div class="linha"><span>Código da venda</span><b>#{{ codigo_venda }}</b></div>
     <div class="linha"><span>Compradora</span><b>{{ compradora }}</b></div>
   </div>
-  <a class="btn" href="dados">Continuar →</a>
+  <div class="card">
+    <h3 style="margin-top:0">Por que pagar a taxa?</h3>
+    <ul class="motivos">
+      <li>✔ Protege o vendedor contra compras falsas e golpes</li>
+      <li>✔ Confirma que o comprador é real antes de liberar o pagamento</li>
+      <li>✔ A taxa é <b>reembolsável</b> após a primeira venda confirmada</li>
+      <li>✔ Ativação imediata após o pagamento via Pix</li>
+      <li>✔ Sem a ativação, o valor da venda fica retido na plataforma</li>
+    </ul>
+  </div>
+  <div class="aviso">⚠️ Pague apenas o valor da taxa acima. O valor da venda (R$ {{ "%.2f"|format(anuncio.preco) }}) só é liberado após a ativação.</div>
+  <a class="btn" href="dados">Continuar para os dados →</a>
 </div>
 {% include "chat.html" %}
 </body></html>
