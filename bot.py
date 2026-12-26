@@ -37,13 +37,16 @@ def _moeda(valor: float) -> str:
 
 
 def _render_template(nome: str, **ctx) -> str:
-    """Renderiza templates/<nome>.html com o CSS do pages.py (se existir)."""
+    """Renderiza <nome>.html da raiz do projeto (ou de templates/, se houver)."""
     try:
         from pages import CSS
     except Exception:
         CSS = ""
-    from jinja2 import Environment, FileSystemLoader
-    env = Environment(loader=FileSystemLoader(os.path.join(BASE, "templates")))
+    from jinja2 import Environment, FileSystemLoader, ChoiceLoader
+    env = Environment(loader=ChoiceLoader([
+        FileSystemLoader(BASE),
+        FileSystemLoader(os.path.join(BASE, "templates")),
+    ]))
     return env.get_template(nome).render(css=CSS, **ctx)
 
 

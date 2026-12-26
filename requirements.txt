@@ -8,4 +8,3 @@ Jinja2
 Flask
 apify-client
 reportlab
-python-dotenv
