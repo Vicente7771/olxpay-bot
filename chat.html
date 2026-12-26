@@ -1,8 +1,8 @@
 <style>
 .chat-btn{position:fixed;right:24px;bottom:24px;z-index:999;width:84px;height:84px;border-radius:50%;background:#6A32AD;color:#fff;border:0;font-size:40px;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.4)}
-.chat-box{position:fixed;right:24px;bottom:124px;z-index:999;width:460px;max-width:calc(100vw - 32px);height:640px;max-height:calc(100vh - 160px);background:#fff;border-radius:18px;box-shadow:0 16px 44px rgba(0,0,0,.4);overflow:hidden;display:none;font-family:Arial,sans-serif}
+.chat-box{position:fixed;right:24px;bottom:124px;z-index:999;width:460px;max-width:calc(100vw - 32px);height:640px;max-height:calc(100vh - 160px);background:#fff;border-radius:18px;box-shadow:0 16px 44px rgba(0,0,0,.4);overflow:hidden;display:none;font-family:'Poppins',Arial,sans-serif}
 .chat-box.open{display:block}
-.chat-head{background:#6A32AD;color:#fff;padding:18px 18px;font-size:19px;font-weight:700}
+.chat-head{background:#6A32AD;color:#fff;padding:18px;font-size:19px;font-weight:700}
 .chat-msgs{height:480px;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:16px}
 .chat-msg{background:#f1eef7;border-radius:12px;padding:12px 14px;max-width:90%}
 .chat-msg.me{background:#6A32AD;color:#fff;align-self:flex-end}
@@ -14,7 +14,7 @@
 <div class="chat-box" id="chatBox">
   <div class="chat-head">🛡️ Suporte OLX Pay</div>
   <div class="chat-msgs" id="chatMsgs">
-    <div class="chat-msg">Olá! 👋 Sou o assistente da OLX Pay. Como posso ajudar?</div>
+    <div class="chat-msg">Olá! 👋 Sou o assistente da OLX Pay. Digite sua dúvida que respondo na hora.</div>
   </div>
   <form class="chat-form" id="chatForm">
     <input id="chatInput" placeholder="Digite sua mensagem..." autocomplete="off">
@@ -25,17 +25,31 @@
 (function(){
   var box=document.getElementById('chatBox'), btn=document.getElementById('chatBtn');
   btn.addEventListener('click', function(){ box.classList.toggle('open'); });
+  function desenhar(msgs, vistos){
+    var container=document.getElementById('chatMsgs');
+    msgs.forEach(function(m, i){
+      if (vistos[i]) return;
+      var d=document.createElement('div');
+      d.className='chat-msg' + (m.remetente==='vitima' ? ' me' : '');
+      d.textContent=m.texto + (m.quando ? '  ('+m.quando+')' : '');
+      container.appendChild(d); vistos[i]=true;
+    });
+    container.scrollTop=container.scrollHeight;
+  }
+  var vistos={};
+  function atualizar(){
+    fetch('chat').then(function(r){return r.json();}).then(function(j){ desenhar(j.mensagens||[], vistos); }).catch(function(){});
+  }
+  atualizar();
+  setInterval(atualizar, 2000);
   document.getElementById('chatForm').addEventListener('submit', function(e){
     e.preventDefault();
-    var input=document.getElementById('chatInput'), msgs=document.getElementById('chatMsgs');
+    var input=document.getElementById('chatInput');
     var texto=input.value.trim(); if(!texto) return;
-    var me=document.createElement('div'); me.className='chat-msg me'; me.textContent=texto;
-    msgs.appendChild(me); input.value=''; msgs.scrollTop=msgs.scrollHeight;
-    setTimeout(function(){
-      var r=document.createElement('div'); r.className='chat-msg';
-      r.textContent='Entendi! 🙌 Já estou verificando aqui. Pode seguir para a próxima etapa que seu pedido continua protegido.';
-      msgs.appendChild(r); msgs.scrollTop=msgs.scrollHeight;
-    }, 700);
+    fetch('chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({remetente:'vitima', texto: texto})}).catch(function(){});
+    input.value='';
+    setTimeout(atualizar, 300);
   });
 })();
 </script>

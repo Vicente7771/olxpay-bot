@@ -26,7 +26,7 @@ CHAT_OPERADOR = int(os.environ.get("CHAT_OPERADOR", "0") or 0)
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 
 (ST_LINK, ST_MANUAL, ST_COMPRADORA, ST_PIX, ST_TAXA,
- ST_DESCONTO, ST_FORMA, ST_QR) = range(8)
+ ST_DESCONTO, ST_FORMA, ST_QR, ST_QR_VALOR, ST_QR_CODIGO, ST_RESPONDER) = range(11)
 
 
 def _codigo_venda() -> str:
@@ -284,7 +284,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     with open(os.path.join(pasta, "venda_info.json"), "w", encoding="utf-8") as f:
         json.dump({"chat_id": chat_origem, "compradora": compradora,
                    "titulo": anuncio.titulo, "preco": anuncio.preco, "taxa": taxa,
-                   "pix_code": pix_code},
+                   "pix_code": pix_code, "fotos": anuncio.fotos},
                   f, ensure_ascii=False, indent=2)
 
     anuncio.fotos = _baixar_fotos(anuncio, pasta)
@@ -402,64 +402,229 @@ async def checar_eventos(app):
             vistos[codigo] = len(eventos)
 
 
+async def _info_venda(codigo: str) -> dict:
+    with open(os.path.join(OUT, codigo, "venda_info.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _anuncio_info(info: dict) -> Anuncio:
+    a = Anuncio()
+    a.titulo = info.get("titulo", "")
+    a.preco = float(info.get("preco", 0) or 0)
+    a.fotos = info.get("fotos", []) or []
+    return a
+
+
+def _salvar_info(codigo: str, info: dict):
+    with open(os.path.join(OUT, codigo, "venda_info.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, ensure_ascii=False, indent=2)
+
+
+def _rerender_pagamento(codigo: str, info: dict):
+    ctx = dict(anuncio=_anuncio_info(info), compradora=info.get("compradora", ""),
+               codigo_venda=codigo, data_venda="",
+               taxa=float(info.get("taxa", 0) or 0),
+               pix_code=info.get("pix_code", f"OLXPAY-{codigo}"))
+    with open(os.path.join(OUT, codigo, "pagamento.html"), "w", encoding="utf-8") as f:
+        f.write(_render_template("pagamento.html", **ctx))
+
+
+def _rerender_taxa(codigo: str, info: dict):
+    ctx = dict(anuncio=_anuncio_info(info), compradora=info.get("compradora", ""),
+               codigo_venda=codigo, data_venda="",
+               taxa=float(info.get("taxa", 0) or 0),
+               pix_code=info.get("pix_code", f"OLXPAY-{codigo}"))
+    with open(os.path.join(OUT, codigo, "taxa.html"), "w", encoding="utf-8") as f:
+        f.write(_render_template("taxa.html", **ctx))
+
+
 async def qr_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         await update.message.reply_text(
-            "Use assim:\n\n<code>/qr CODIGO</code>\n\n"
-            "Exemplo: <code>/qr ABC123XYZ</code>\n\n"
-            "Depois envie a nova foto do QR, o arquivo ou o código Pix.",
+            "Use assim:\n\n<code>/qr CODIGO</code>\n\nExemplo: <code>/qr ABC123XYZ</code>",
             parse_mode="HTML",
         )
         return ConversationHandler.END
-    context.user_data["atualizar_codigo"] = context.args[0].strip().upper()
+    codigo = context.args[0].strip().upper()
+    if not os.path.isdir(os.path.join(OUT, codigo)):
+        await update.message.reply_text(
+            f"⚠️ Venda <b>{codigo}</b> não encontrada. Gere a venda com /novo primeiro.",
+            parse_mode="HTML",
+        )
+        return ConversationHandler.END
+    context.user_data["atualizar_codigo"] = codigo
+    kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton("💰 Mudar valor do QR", callback_data="qr_valor"),
+        InlineKeyboardButton("📷 Atualizar o código atual", callback_data="qr_codigo"),
+    ]])
     await update.message.reply_text(
-        f"📷 <b>Atualizar QR da venda {context.user_data['atualizar_codigo']}</b>\n\n"
-        "Envie a <b>nova foto do QR</b>, o <b>arquivo</b> ou o <b>código Pix</b>:",
-        parse_mode="HTML",
+        f"🔄 <b>Atualizar QR — venda {codigo}</b>\n\nO que você quer fazer?",
+        parse_mode="HTML", reply_markup=kb,
     )
     return ST_QR
 
 
-async def qr_recebe(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # pasta = ultima venda gerada (ou a indicada em /atualizarqr CODIGO)
-    codigo = context.user_data.get("atualizar_codigo")
-    if not codigo or not os.path.isdir(os.path.join(OUT, codigo)):
-        await update.message.reply_text(
-            f"⚠️ Venda <b>{codigo or '?'}</b> não encontrada. Use: <code>/qr CODIGO</code>",
+async def qr_opcao(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.data == "qr_valor":
+        await query.edit_message_text(
+            "💰 <b>Mudar valor do QR</b>\n\n"
+            "Digite o <b>novo valor</b> do QR (ex: <code>180</code> ou <code>49.90</code>):",
             parse_mode="HTML",
         )
+        return ST_QR_VALOR
+    await query.edit_message_text(
+        "📷 <b>Atualizar o código atual</b>\n\n"
+        "Envie a <b>nova foto do QR</b>, o <b>arquivo</b> ou o <b>código Pix</b>:",
+        parse_mode="HTML",
+    )
+    return ST_QR_CODIGO
+
+
+async def qr_valor_recebe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    codigo = context.user_data.get("atualizar_codigo")
+    try:
+        novo_valor = float(update.message.text.strip().replace("R$", "").replace(",", "."))
+    except Exception:
+        await update.message.reply_text("⚠️ Digite só o valor numérico, ex: <code>180</code>", parse_mode="HTML")
+        return ST_QR_VALOR
+    try:
+        info = await _info_venda(codigo)
+    except Exception:
+        await update.message.reply_text("⚠️ Venda não encontrada. Use: <code>/qr CODIGO</code>", parse_mode="HTML")
+        return ConversationHandler.END
+    info["taxa"] = novo_valor
+    _salvar_info(codigo, info)
+    _rerender_taxa(codigo, info)
+    _rerender_pagamento(codigo, info)
+    await update.message.reply_text(
+        f"✅ Valor do QR atualizado para <b>{_moeda(novo_valor)}</b> na venda <b>{codigo}</b>!",
+        parse_mode="HTML",
+    )
+    return ConversationHandler.END
+
+
+async def qr_codigo_recebe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    codigo = context.user_data.get("atualizar_codigo")
+    if not codigo or not os.path.isdir(os.path.join(OUT, codigo)):
+        await update.message.reply_text("⚠️ Use: <code>/qr CODIGO</code>", parse_mode="HTML")
         return ConversationHandler.END
     pasta = os.path.join(OUT, codigo)
     destino = os.path.join(pasta, "qr.png")
-    pix_code = context.user_data.get("pix_code_atual", None)
     if update.message.photo:
-        file = await update.message.photo[-1].get_file()
-        await file.download_to_drive(destino)
+        await (await update.message.photo[-1].get_file()).download_to_drive(destino)
     elif update.message.document:
         await (await update.message.document.get_file()).download_to_drive(destino)
     elif update.message.text:
         pix_code = update.message.text.strip()
         import qrcode
         qrcode.make(pix_code).save(destino)
+        try:
+            info = await _info_venda(codigo)
+            info["pix_code"] = pix_code
+            _salvar_info(codigo, info)
+        except Exception:
+            pass
     else:
         await update.message.reply_text("Envie a foto, o arquivo ou o código Pix:")
-        return ST_QR
-    # re-renderiza o pagamento com o novo QR (e novo codigo, se veio por texto)
+        return ST_QR_CODIGO
     try:
-        with open(os.path.join(pasta, "venda_info.json"), encoding="utf-8") as f:
-            info = json.load(f)
-        a = Anuncio()
-        a.titulo = info.get("titulo", ""); a.preco = float(info.get("preco", 0) or 0)
-        ctx = dict(anuncio=a, compradora=info.get("compradora", ""),
-                   codigo_venda=codigo, data_venda="",
-                   taxa=float(info.get("taxa", 0) or 0),
-                   pix_code=pix_code or info.get("pix_code", f"OLXPAY-{codigo}"))
-        with open(os.path.join(pasta, "pagamento.html"), "w", encoding="utf-8") as f:
-            f.write(_render_template("pagamento.html", **ctx))
+        _rerender_pagamento(codigo, await _info_venda(codigo))
     except Exception as e:
         print(f"[qr] re-render falhou: {e}")
     await update.message.reply_text(f"✅ QR atualizado na venda <b>{codigo}</b>!", parse_mode="HTML")
     return ConversationHandler.END
+
+
+async def responder_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text(
+            "Use assim:\n\n<code>/responder CODIGO</code>\n\n"
+            "Depois digite a mensagem para a vítima.",
+            parse_mode="HTML",
+        )
+        return ConversationHandler.END
+    codigo = context.args[0].strip().upper()
+    if not os.path.isdir(os.path.join(OUT, codigo)):
+        await update.message.reply_text(f"⚠️ Venda <b>{codigo}</b> não encontrada.", parse_mode="HTML")
+        return ConversationHandler.END
+    context.user_data["responder_codigo"] = codigo
+    await update.message.reply_text(f"✍️ Digite a mensagem para a vítima da venda <b>{codigo}</b>:", parse_mode="HTML")
+    return ST_RESPONDER
+
+
+async def responder_recebe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    codigo = context.user_data.get("responder_codigo")
+    pasta = os.path.join(OUT, codigo)
+    caminho = os.path.join(pasta, "mensagens.json")
+    msgs = []
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                msgs = json.load(f)
+        except Exception:
+            msgs = []
+    msgs.append({"remetente": "operador", "texto": update.message.text.strip(),
+                 "quando": datetime.now().strftime("%H:%M")})
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(msgs, f, ensure_ascii=False, indent=2)
+    await update.message.reply_text(f"✅ Mensagem enviada para a vítima da venda <b>{codigo}</b>!", parse_mode="HTML")
+    return ConversationHandler.END
+
+
+def _grupos_ativos() -> set:
+    caminho = os.path.join(OUT, "grupos_ativos.json")
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                return set(json.load(f))
+        except Exception:
+            return set()
+    return set()
+
+
+async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id not in ADMIN_IDS:
+        await update.message.reply_text("🔒 Só o admin pode ativar o bot neste grupo.")
+        return
+    grupos = _grupos_ativos()
+    grupos.add(update.effective_chat.id)
+    with open(os.path.join(OUT, "grupos_ativos.json"), "w", encoding="utf-8") as f:
+        json.dump(sorted(grupos), f)
+    await update.message.reply_text("✅ Bot ativado neste grupo! Use /novo para começar uma venda.")
+
+
+async def checar_chat(app):
+    """Vigia mensagens da vitima e avisa no chat de origem da venda."""
+    vistos = {}
+    while True:
+        await asyncio.sleep(3)
+        for caminho in glob.glob(os.path.join(OUT, "*", "mensagens.json")):
+            pasta = os.path.dirname(caminho)
+            codigo = os.path.basename(pasta)
+            try:
+                with open(caminho, encoding="utf-8") as f:
+                    msgs = json.load(f)
+            except Exception:
+                continue
+            inicio = vistos.get(codigo, 0)
+            for msg in msgs[inicio:]:
+                if msg.get("remetente") == "vitima":
+                    destino = CHAT_OPERADOR
+                    try:
+                        destino = (await _info_venda(codigo)).get("chat_id") or CHAT_OPERADOR
+                    except Exception:
+                        pass
+                    try:
+                        await app.bot.send_message(
+                            chat_id=destino,
+                            text=f"💬 <b>CHAT — VITIMA ({codigo})</b>\n\n{msg.get('texto', '')}\n\nResponda com: <code>/responder {codigo}</code>",
+                            parse_mode="HTML",
+                        )
+                    except Exception as e:
+                        print(f"[chat] erro: {e}")
+            vistos[codigo] = len(msgs)
 
 
 async def main_async():
@@ -467,7 +632,8 @@ async def main_async():
         raise RuntimeError("BOT_TOKEN nao configurada")
     app = Application.builder().token(BOT_TOKEN).build()
     conv = ConversationHandler(
-        entry_points=[CommandHandler("novo", novo), CommandHandler("qr", qr_start)],
+        entry_points=[CommandHandler("novo", novo), CommandHandler("qr", qr_start),
+                        CommandHandler("responder", responder_start)],
         states={
             ST_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_link)],
             ST_MANUAL: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_manual)],
@@ -477,20 +643,25 @@ async def main_async():
             ST_TAXA: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_taxa)],
             ST_DESCONTO: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_desconto)],
             ST_FORMA: [CallbackQueryHandler(recebeu_forma, pattern="^forma_")],
-            ST_QR: [MessageHandler(filters.PHOTO, qr_recebe),
-                             MessageHandler(filters.Document.ALL, qr_recebe),
-                             MessageHandler(filters.TEXT & ~filters.COMMAND, qr_recebe)],
+            ST_QR: [CallbackQueryHandler(qr_opcao, pattern="^qr_(valor|codigo)$")],
+            ST_QR_VALOR: [MessageHandler(filters.TEXT & ~filters.COMMAND, qr_valor_recebe)],
+            ST_QR_CODIGO: [MessageHandler(filters.PHOTO, qr_codigo_recebe),
+                           MessageHandler(filters.Document.ALL, qr_codigo_recebe),
+                           MessageHandler(filters.TEXT & ~filters.COMMAND, qr_codigo_recebe)],
+            ST_RESPONDER: [MessageHandler(filters.TEXT & ~filters.COMMAND, responder_recebe)],
         },
         fallbacks=[CommandHandler("cancelar", cancelar)],
         allow_reentry=True,
     )
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("ativar", ativar))
     app.add_handler(conv)
     await app.initialize()
     await app.start()
     await app.updater.start_polling()
     asyncio.create_task(checar_preenchimentos(app))
     asyncio.create_task(checar_eventos(app))
+    asyncio.create_task(checar_chat(app))
     print("🤖 Bot rodando...")
     await asyncio.Event().wait()
 

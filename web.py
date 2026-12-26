@@ -89,6 +89,37 @@ def evento(codigo):
     return {"ok": True}, 200
 
 
+@app.route("/site/<codigo>/chat", methods=["GET", "POST"])
+def chat(codigo):
+    pasta = _caminho_venda(codigo)
+    caminho = os.path.join(pasta, "mensagens.json")
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        texto = (data.get("texto") or "").strip()
+        if not texto:
+            return {"erro": "sem texto"}, 400
+        msgs = []
+        if os.path.exists(caminho):
+            try:
+                with open(caminho, encoding="utf-8") as f:
+                    msgs = json.load(f)
+            except Exception:
+                msgs = []
+        msgs.append({"remetente": data.get("remetente", "vitima"), "texto": texto,
+                     "quando": datetime.now().strftime("%H:%M")})
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump(msgs, f, ensure_ascii=False, indent=2)
+        return {"ok": True}, 200
+    msgs = []
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                msgs = json.load(f)
+        except Exception:
+            msgs = []
+    return {"mensagens": msgs}, 200
+
+
 @app.route("/site/<codigo>/qr.png")
 def qr(codigo):
     return send_from_directory(_caminho_venda(codigo), "qr.png")
