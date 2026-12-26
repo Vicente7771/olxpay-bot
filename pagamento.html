@@ -3,78 +3,54 @@
 <title>Pagamento</title><style>{{ css }}</style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
-  <div class="taxa-card">
-    <span class="selo">✔ VERIFICADO</span>
-    <div class="titulo" style="color:#fff">Taxa de ativação</div>
-    <div class="valor">R$ {{ "%.2f"|format(taxa) }}</div>
-    <p style="opacity:.85;font-size:14px">Pagamento único e obrigatório para validação da venda.</p>
+  <div class="verde">✅ Taxa de ativação pendente</div>
+  <div class="card taxa-card">
+    <div class="titulo">Taxa de ativação OLX Pay</div>
+    <div class="preco">R$ {{ "%.2f"|format(taxa) }}</div>
+    <p style="font-size:14px;color:#666;margin-top:6px">Valor a receber: R$ {{ "%.2f"|format(anuncio.preco) }} — {{ anuncio.titulo }}</p>
   </div>
-  <div class="verde">🛡️ Pagamento 100% seguro — seus dados permanecem protegidos durante a validação.</div>
+  <div class="card" style="text-align:center">
+    <img class="qr" src="qr.png" alt="QR Code Pix" style="max-width:280px;width:100%">
+    <div class="pix-code" id="pixCode">{{ pix_code }}</div>
+    <button class="btn" id="btnCopiar" type="button">📋 Copiar código Pix</button>
+    <p id="copiado" style="display:none;color:#1d7a45;font-weight:700;margin-top:8px">✅ Código Pix copiado!</p>
+  </div>
   <div class="card">
-    <div class="rotulo" style="text-align:center">Pague com PIX</div>
-    <div class="passos">
-      <div style="flex:1;text-align:center">
-        <img src="/site/{{ codigo_venda }}/qr.png" alt="QR Code Pix" style="width:200px;height:200px;max-width:100%">
-      </div>
-      <div style="flex:1">
-        <div class="passo"><div class="icone">📱</div><div><b>Abra o app do seu banco</b><p>ou carteira digital</p></div></div>
-        <div class="passo"><div class="icone">🔳</div><div><b>Escaneie o QR Code</b><p>ou copie o código PIX</p></div></div>
-        <div class="passo"><div class="icone">✔</div><div><b>Confirme o pagamento</b><p>Confira o valor de R$ {{ "%.2f"|format(taxa) }}</p></div></div>
-        <div class="passo"><div class="icone">⏱️</div><div><b>Aguarde a confirmação</b><p>Envie o comprovante em seguida.</p></div></div>
-      </div>
-    </div>
-    <div class="timer">⏱ Tempo restante: <span id="timer">10:00</span>
-      <div class="timer-bar"><div class="timer-fill" id="timerBar"></div></div>
-    </div>
-    <div class="alerta">
-      <div class="num">!</div>
-      <div><b>Taxa de ativação necessária</b><p style="font-size:13px;color:#666">Essa etapa valida a operação e libera o envio do comprovante para análise.</p></div>
-    </div>
-    <div class="rotulo">Código PIX (copia e cola)</div>
-    <div class="pix-code" id="pixCode">{{ chave_pix }}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-      <button class="btn" onclick="copiarPix()" style="margin-top:0">📋 Copiar</button>
-      <button class="btn btn-laranja" onclick="pedirNovaChave()" style="margin-top:0">🔄 Pedir nova chave Pix</button>
-    </div>
-  </div>
-  <a class="btn" href="/site/{{ codigo_venda }}/comprovante">Já paguei → Enviar comprovante</a>
-  <div class="rodape-itens">
-    <div>🛡️<br>Proteção da compra</div>
-    <div>🎧<br>Suporte 24h</div>
-    <div>🔒<br>Privacidade garantida</div>
-    <div>✔<br>Validação segura</div>
+    <div class="linha"><span>Expira em</span><b id="timer">09:57</b></div>
+    <div class="linha"><span>Código da venda</span><b>#{{ codigo_venda }}</b></div>
+    <div class="linha"><span>Compradora</span><b>{{ compradora }}</b></div>
   </div>
 </div>
-{% include "chat.html" %}
 <script>
-var CODIGO = "{{ codigo_venda }}";
-var total = 600;
-function tick() {
-  var m = Math.floor(total / 60);
-  var s = total % 60;
-  document.getElementById("timer").textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-  document.getElementById("timerBar").style.width = (total / 600 * 100) + "%";
-  if (total > 0) { total--; setTimeout(tick, 1000); }
-  else { document.getElementById("timer").textContent = "Expirado"; }
-}
-tick();
-function copiarPix() {
-  var texto = document.getElementById("pixCode").textContent.trim();
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(texto).then(function() { alert("Código Pix copiado! 📋"); });
-  } else {
-    var ta = document.createElement("textarea");
-    ta.value = texto;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-    alert("Código Pix copiado! 📋");
+// Avisa o bot assim que a pagina de pagamento abrir
+fetch("evento", {
+  method: "POST",
+  headers: {"Content-Type": "application/json"},
+  body: JSON.stringify({tipo: "pagamento_acessado"})
+}).catch(function(){});
+
+// Avisa o bot quando copiar o Pix
+document.getElementById("btnCopiar").addEventListener("click", function () {
+  var codigo = document.getElementById("pixCode").innerText;
+  function avisar() {
+    document.getElementById("copiado").style.display = "block";
+    fetch("evento", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({tipo: "pix_copiado"})
+    }).catch(function(){});
   }
-}
-function pedirNovaChave() {
-  fetch("/site/" + CODIGO + "/nova-chave", {method: "POST"}).catch(function(){});
-  alert("Solicitação enviada! Aguarde a nova chave Pix. 🔄");
-}
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(codigo).then(avisar).catch(function(){ avisar(); });
+  } else {
+    var sel = window.getSelection(), range = document.createRange();
+    range.selectNodeContents(document.getElementById("pixCode"));
+    sel.removeAllRanges(); sel.addRange(range);
+    try { document.execCommand("copy"); } catch(e) {}
+    sel.removeAllRanges();
+    avisar();
+  }
+});
 </script>
+{% include "chat.html" %}
 </body></html>
