@@ -167,11 +167,22 @@ async def recebeu_taxa(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def recebeu_desconto(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    try:
-        context.user_data["desconto"] = float(update.message.text.strip().replace("%", "").replace(",", "."))
-    except Exception:
-        await update.message.reply_text("⚠️ Digite só o número, ex: <code>10</code>", parse_mode="HTML")
-        return ST_DESCONTO
+    texto = (update.message.text or "").strip().lower()
+    if texto in ("nenhum", "nenhuma", "nao", "não", "sem desconto", "zero", "0%", "vazio"):
+        context.user_data["desconto"] = 0.0
+    else:
+        try:
+            # Aceita "10", "10%", "10 %", "R$ 10" e "10,5"
+            import re
+            numeros = re.findall(r"\d+(?:[.,]\d+)?", texto)
+            context.user_data["desconto"] = float(numeros[0].replace(",", ".")) if numeros else 0.0
+        except Exception:
+            await update.message.reply_text(
+                "⚠️ Digite só o número do desconto, ex: <code>10</code> — "
+                "ou digite <b>nenhum</b> para deixar sem desconto.",
+                parse_mode="HTML",
+            )
+            return ST_DESCONTO
     kb = InlineKeyboardMarkup([[
         InlineKeyboardButton("💠 PIX", callback_data="forma_pix"),
         InlineKeyboardButton("💳 CARTÃO", callback_data="forma_cartao"),
@@ -188,7 +199,16 @@ async def recebeu_forma(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     context.user_data["forma"] = "PIX" if query.data == "forma_pix" else "CARTÃO"
     await query.edit_message_text(f"⏳ Gerando as páginas ({context.user_data['forma']})...")
-    await gerar_tudo(update, context)
+    try:
+        await gerar_tudo(update, context)
+    except Exception as e:
+        print(f"[bot] gerar_tudo falhou: {e}")
+        try:
+            await query.message.reply_text(
+                f"⚠️ Deu erro gerando as páginas ({e}).\nManda /novo e tenta de novo.",
+                parse_mode="HTML")
+        except Exception:
+            pass
     return ConversationHandler.END
 
 
@@ -199,10 +219,10 @@ def _garantir_qr(codigo: str, pasta: str, ud: dict):
         shutil.copyfile(ud["pix_path"], destino)
     elif ud.get("pix_code"):
         import qrcode
-        qrcode.makeqr(ud["pix_code"]).save(destino)
+        qrcode.make(ud["pix_code"]).save(destino)
     else:
         import qrcode
-        qrcode.makeqr(f"OLXPAY-{codigo}").save(destino)
+        qrcode.make(f"OLXPAY-{codigo}").save(destino)
     return destino
 
 
@@ -250,15 +270,13 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.callback_query:
         await update.callback_query.message.reply_text(texto, parse_mode="HTML")
         try:
-            await update.callback_query.message.reply_photo(
-                open(os.path.join(pasta, "comprovante_olx.png"), "rb"),
-                caption="🧾 Comprovante OLX")
+            with open(os.path.join(pasta, "comprovante_olx.png"), "rb") as f:
+                await update.callback_query.message.reply_photo(f, caption="🧾 Comprovante OLX")
         except Exception:
             pass
         try:
-            await update.callback_query.message.reply_document(
-                open(os.path.join(pasta, "recibo.pdf"), "rb"),
-                caption="🧾 Recibo Pix")
+            with open(os.path.join(pasta, "recibo.pdf"), "rb") as f:
+                await update.callback_query.message.reply_document(f, caption="🧾 Recibo Pix")
         except Exception:
             pass
     elif update.message:
