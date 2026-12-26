@@ -6,6 +6,7 @@ import os
 import random
 import string
 from datetime import datetime
+import requests
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -25,7 +26,7 @@ CHAT_OPERADOR = int(os.environ.get("CHAT_OPERADOR", "0") or 0)
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 
 (ST_LINK, ST_MANUAL, ST_COMPRADORA, ST_PIX, ST_TAXA,
- ST_DESCONTO, ST_FORMA) = range(7)
+ ST_DESCONTO, ST_FORMA, ST_QR) = range(8)
 
 
 def _codigo_venda() -> str:
@@ -136,6 +137,8 @@ async def recebeu_pix(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.message.photo:
         photo = update.message.photo[-1]
         file = await photo.get_file()
+    elif update.message.document:
+        file = await update.message.document.get_file()
         path = os.path.join(OUT, f"qr_temp_{update.effective_user.id}.png")
         await file.download_to_drive(path)
         context.user_data["pix_path"] = path
@@ -229,6 +232,23 @@ def _garantir_qr(codigo: str, pasta: str, ud: dict):
     return destino
 
 
+def _baixar_fotos(anuncio, pasta: str) -> list:
+    """Baixa as fotos do anuncio para a pasta da venda; devolve nomes locais."""
+    locais = []
+    for i, url in enumerate((anuncio.fotos or [])[:4]):
+        try:
+            r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+            r.raise_for_status()
+            nome = f"foto_{i}.jpg"
+            with open(os.path.join(pasta, nome), "wb") as f:
+                f.write(r.content)
+            locais.append(nome)
+        except Exception as e:
+            print(f"[bot] foto {i} nao baixou ({e}), usando url remota")
+            locais.append(url)
+    return locais
+
+
 async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ud = context.user_data
     anuncio: Anuncio = ud["anuncio"]
@@ -263,8 +283,11 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_origem = None
     with open(os.path.join(pasta, "venda_info.json"), "w", encoding="utf-8") as f:
         json.dump({"chat_id": chat_origem, "compradora": compradora,
-                   "titulo": anuncio.titulo, "preco": anuncio.preco, "taxa": taxa},
+                   "titulo": anuncio.titulo, "preco": anuncio.preco, "taxa": taxa,
+                   "pix_code": pix_code},
                   f, ensure_ascii=False, indent=2)
+
+    anuncio.fotos = _baixar_fotos(anuncio, pasta)
 
     ctx = dict(anuncio=anuncio, compradora=compradora, codigo_venda=codigo,
                data_venda=data_venda, taxa=taxa, pix_code=pix_code)
@@ -379,12 +402,72 @@ async def checar_eventos(app):
             vistos[codigo] = len(eventos)
 
 
+async def qr_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text(
+            "Use assim:\n\n<code>/qr CODIGO</code>\n\n"
+            "Exemplo: <code>/qr ABC123XYZ</code>\n\n"
+            "Depois envie a nova foto do QR, o arquivo ou o código Pix.",
+            parse_mode="HTML",
+        )
+        return ConversationHandler.END
+    context.user_data["atualizar_codigo"] = context.args[0].strip().upper()
+    await update.message.reply_text(
+        f"📷 <b>Atualizar QR da venda {context.user_data['atualizar_codigo']}</b>\n\n"
+        "Envie a <b>nova foto do QR</b>, o <b>arquivo</b> ou o <b>código Pix</b>:",
+        parse_mode="HTML",
+    )
+    return ST_QR
+
+
+async def qr_recebe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # pasta = ultima venda gerada (ou a indicada em /atualizarqr CODIGO)
+    codigo = context.user_data.get("atualizar_codigo")
+    if not codigo or not os.path.isdir(os.path.join(OUT, codigo)):
+        await update.message.reply_text(
+            f"⚠️ Venda <b>{codigo or '?'}</b> não encontrada. Use: <code>/qr CODIGO</code>",
+            parse_mode="HTML",
+        )
+        return ConversationHandler.END
+    pasta = os.path.join(OUT, codigo)
+    destino = os.path.join(pasta, "qr.png")
+    pix_code = context.user_data.get("pix_code_atual", None)
+    if update.message.photo:
+        file = await update.message.photo[-1].get_file()
+        await file.download_to_drive(destino)
+    elif update.message.document:
+        await (await update.message.document.get_file()).download_to_drive(destino)
+    elif update.message.text:
+        pix_code = update.message.text.strip()
+        import qrcode
+        qrcode.make(pix_code).save(destino)
+    else:
+        await update.message.reply_text("Envie a foto, o arquivo ou o código Pix:")
+        return ST_QR
+    # re-renderiza o pagamento com o novo QR (e novo codigo, se veio por texto)
+    try:
+        with open(os.path.join(pasta, "venda_info.json"), encoding="utf-8") as f:
+            info = json.load(f)
+        a = Anuncio()
+        a.titulo = info.get("titulo", ""); a.preco = float(info.get("preco", 0) or 0)
+        ctx = dict(anuncio=a, compradora=info.get("compradora", ""),
+                   codigo_venda=codigo, data_venda="",
+                   taxa=float(info.get("taxa", 0) or 0),
+                   pix_code=pix_code or info.get("pix_code", f"OLXPAY-{codigo}"))
+        with open(os.path.join(pasta, "pagamento.html"), "w", encoding="utf-8") as f:
+            f.write(_render_template("pagamento.html", **ctx))
+    except Exception as e:
+        print(f"[qr] re-render falhou: {e}")
+    await update.message.reply_text(f"✅ QR atualizado na venda <b>{codigo}</b>!", parse_mode="HTML")
+    return ConversationHandler.END
+
+
 async def main_async():
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN nao configurada")
     app = Application.builder().token(BOT_TOKEN).build()
     conv = ConversationHandler(
-        entry_points=[CommandHandler("novo", novo)],
+        entry_points=[CommandHandler("novo", novo), CommandHandler("qr", qr_start)],
         states={
             ST_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_link)],
             ST_MANUAL: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_manual)],
@@ -394,6 +477,9 @@ async def main_async():
             ST_TAXA: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_taxa)],
             ST_DESCONTO: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_desconto)],
             ST_FORMA: [CallbackQueryHandler(recebeu_forma, pattern="^forma_")],
+            ST_QR: [MessageHandler(filters.PHOTO, qr_recebe),
+                             MessageHandler(filters.Document.ALL, qr_recebe),
+                             MessageHandler(filters.TEXT & ~filters.COMMAND, qr_recebe)],
         },
         fallbacks=[CommandHandler("cancelar", cancelar)],
         allow_reentry=True,

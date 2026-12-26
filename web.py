@@ -94,6 +94,13 @@ def qr(codigo):
     return send_from_directory(_caminho_venda(codigo), "qr.png")
 
 
+@app.route("/site/<codigo>/<arquivo>")
+def arquivo(codigo, arquivo):
+    if "/" in arquivo or arquivo not in ("foto_0.jpg", "foto_1.jpg", "foto_2.jpg", "foto_3.jpg"):
+        abort(404)
+    return send_from_directory(_caminho_venda(codigo), arquivo)
+
+
 @app.route("/site/<codigo>/comprovante_olx.png")
 def comprovante_olx(codigo):
     return send_from_directory(_caminho_venda(codigo), "comprovante_olx.png")

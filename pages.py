@@ -1,9 +1,10 @@
 """CSS original das paginas OLX Pay (usado pelos templates)."""
 CSS = """
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;700;800;900&display=swap');
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f4f4f4; color: #222; }
+body { margin: 0; font-family: 'Poppins', Arial, Helvetica, sans-serif; background: #f4f4f4; color: #222; }
 .topo { background: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e5e5; }
-.logo { color: #6A32AD; font-size: 28px; font-weight: 900; letter-spacing: -1px; }
+.logo { font-family: 'Poppins', Arial, sans-serif; color: #6A32AD; font-size: 30px; font-weight: 800; letter-spacing: -1.5px; text-transform: lowercase; }
 .selo { font-size: 13px; color: #1d7a45; font-weight: 700; }
 .wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 40px; }
 .verde { background: #dff3e4; color: #1d7a45; padding: 12px 14px; border-radius: 10px; font-weight: 700; margin-bottom: 14px; }
