@@ -1,12 +1,15 @@
-"""Recibo Pix Bradesco (PDF) - enquadramento igual ao original + horario America/Sao_Paulo."""
+"""Recibo Pix Bradesco no layout da imagem de referência + horario America/Sao_Paulo."""
 import random
+import string
+import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 FUSO_BR = ZoneInfo("America/Sao_Paulo")
+VERMELHO = (0.933333, 0.078431, 0.156863)
 
 
 def _agora_br() -> datetime:
@@ -17,94 +20,115 @@ def _moeda(valor: float) -> str:
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def _num(n: int) -> str:
-    return "".join(str(random.randint(0, 9)) for _ in range(n))
-
-
-def _py(top: float) -> float:
-    """Conversao pdfplumber(top) -> reportlab y, com o offset de medicao 8.7pt."""
-    return 792 - top - 8.7
-
-
-def _py_raw(top: float) -> float:
-    return 792 - top
+def _auth_line() -> str:
+    grupos = [
+        "".join(random.choices(string.ascii_letters + string.digits + "*?@#", k=5))
+        for _ in range(12)
+    ]
+    return " ".join(grupos)
 
 
 def gerar_recibo_pix_pdf(valor: float, nome_compradora: str, caminho: str) -> str:
     agora = _agora_br()
     data_hora = agora.strftime("%d/%m/%Y %H:%M:%S")
     compradora = (nome_compradora or "").strip().upper() or "CLIENTE"
-    controle = _num(12)
-    identificador = _num(20)
-    chave = f"{_num(4)}.{_num(3)}.{_num(3)}-{_num(2)}"
-    autent_1 = f"{_num(4)} {_num(4)} {_num(4)} {_num(4)}"
-    autent_2 = f"{_num(4)} {_num(4)} {_num(4)} {_num(4)}"
 
-    c = canvas.Canvas(caminho, pagesize=letter)
-    W, H = letter  # 612 x 792
+    controle = "".join(random.choices(string.ascii_letters + string.digits, k=32))
+    identificador = "EPAY" + "".join(random.choices("0123456789abcdef", k=23))
+    chave = str(uuid.uuid4())
 
-    # --- Harpa Bradesco (4 paths, vermelho) ---
-    c.setFillColorRGB(0.933333, 0.078431, 0.156863)
-    c.setStrokeColorRGB(0.933333, 0.078431, 0.156863)
-    ox, oy = 59.52756, 633.2756
-    for dx, dy, cp1, cp2, end in [
-        (-8.0, 0.0, (-4.0, 22.0), (2.0, 30.0), (9.0, 34.0)),
-        (0.0, 0.0, (-4.0, 22.0), (2.0, 30.0), (9.0, 34.0)),
-        (8.0, 0.0, (-4.0, 22.0), (2.0, 30.0), (9.0, 34.0)),
-        (16.0, 0.0, (-4.0, 22.0), (2.0, 30.0), (9.0, 34.0)),
-    ]:
-        p = c.beginPath()
-        p.moveTo(ox + dx, oy + dy)
-        p.curveTo(ox + dx + cp1[0], oy + dy + cp1[1],
-                  ox + dx + cp2[0], oy + dy + cp2[1],
-                  ox + dx + end[0], oy + dy + end[1])
-        c.drawPath(p, stroke=0, fill=1)
-    c.setFont("Helvetica-Bold", 24)
-    c.drawString(110.55, _py(647.37) + 8.7, "bradesco")
-    c.setFont("Helvetica-Bold", 13)
-    c.drawString(276.42, _py(652.37) + 8.7, "Pagamento concluído")
+    # Mesma proporcao da imagem de referencia: 725 x 669
+    W = 612
+    H = W * 669 / 725
+    s = W / 725
 
-    def caixa(top: float, bottom: float):
+    c = canvas.Canvas(caminho, pagesize=(W, H))
+
+    def X(px):
+        return px * s
+
+    def Y(px):
+        return H - px * s
+
+    def P(x, y):
+        return (X(x), Y(y))
+
+    def caixa(esquerda, topo, direita, base):
         c.setStrokeColorRGB(0.2, 0.2, 0.2)
-        c.setLineWidth(1)
-        c.rect(39.7, _py_raw(bottom), 572.3 - 39.7, _py_raw(top) - _py_raw(bottom), stroke=1, fill=0)
+        c.setLineWidth(0.8)
+        c.rect(
+            X(esquerda),
+            H - base * s,
+            (direita - esquerda) * s,
+            (base - topo) * s,
+            stroke=1,
+            fill=0,
+        )
 
-    # Caixa 1: 169.5 -> 262.1 ; Caixa 2: 279.1 -> 698.5
-    caixa(169.5, 262.1)
-    caixa(279.1, 698.5)
+    def texto(x, y, txt, fonte="Helvetica", tamanho=10.5, cor=(0, 0, 0)):
+        c.setFont(fonte, tamanho)
+        c.setFillColorRGB(*cor)
+        c.drawString(X(x), Y(y), txt)
 
-    def linha(top: float, rotulo: str, valor_txt: str, bold_valor=False):
-        c.setFont("Helvetica", 10)
-        c.setFillColorRGB(0.4, 0.4, 0.4)
-        c.drawString(59.5, _py(top), rotulo)
-        c.setFillColorRGB(0, 0, 0)
-        c.setFont("Helvetica-Bold" if bold_valor else "Helvetica", 11)
-        c.drawString(59.5 + 170, _py(top), valor_txt)
+    def linha(rotulo, valor_txt, y):
+        texto(x=61, y=y, txt=rotulo, fonte="Helvetica-Bold")
+        largura_px = stringWidth(rotulo, "Helvetica-Bold", 10.5) / s
+        texto(x=61 + largura_px + 2, y=y, txt=valor_txt)
 
-    # Caixa 1 - cabecalho do pagamento
-    c.setFont("Helvetica-Bold", 13)
+    # Blocos medidos na imagem:
+    # principal: x 36-655, y 19-506
+    # autenticacao: x 36-655, y 525-633
+    caixa(36, 19, 655, 506)
+    caixa(36, 525, 655, 633)
+
+    # Harpa Bradesco aproximada
+    c.setFillColorRGB(*VERMELHO)
+    for dx in [0, 8, 16, 24]:
+        p = c.beginPath()
+        p.moveTo(*P(64 + dx, 44))
+        p.curveTo(
+            *P(60 + dx, 60),
+            *P(70 + dx, 75),
+            *P(73 + dx, 89),
+        )
+        c.drawPath(p, stroke=0, fill=1)
+
+    texto(100, 78, "bradesco", fonte="Helvetica-Bold", tamanho=24, cor=VERMELHO)
+    texto(313, 75, "Pagamento concluído", fonte="Helvetica-Bold", tamanho=15.5)
+
+    # Dados do pagamento
+    linha("Data e Hora: ", data_hora, 123)
+    linha("Número de Controle: ", controle, 142)
+
+    texto(61, 177, "Dados de quem pagou:", fonte="Helvetica-Bold")
+    linha("Nome: ", compradora, 192)
+    linha("CPF: ", "*** 924.194-**", 211)
+    linha("Instituição: ", "Bradesco S/A", 229)
+
+    texto(61, 261, "Dados da Transação", fonte="Helvetica-Bold")
+    linha("Valor: ", _moeda(valor), 280)
+    linha("Identificador: ", identificador, 298)
+    linha("Data e Hora: ", data_hora, 317)
+    linha("Debitar da: ", "Conta-Corrente", 335)
+
+    texto(61, 367, "Dados de quem recebeu", fonte="Helvetica-Bold")
+    linha("Nome: ", "OLX BRASIL L T D A", 386)
+    linha("CNPJ ", "60453597000402", 404)
+    linha("Instituição: ", "SILIUM INFRAESTRUTURA TECNOLOGIA", 423)
+    linha("Chave: ", chave, 441)
+
+    texto(61, 473, "Transação concluída pelo BRADESCO CELULAR")
+
+    # Autenticacao
+    c.setFont("Helvetica-Bold", 10.5)
     c.setFillColorRGB(0, 0, 0)
-    c.drawString(59.5, _py(185.0), "Pagamento concluído")
-    c.setFont("Helvetica-Bold", 20)
-    c.setFillColorRGB(0.933333, 0.078431, 0.156863)
-    c.drawString(59.5, _py(215.0), _moeda(valor))
-    linha(248.0, "Data e hora", data_hora)
+    c.drawCentredString(X(345.5), Y(554), "AUTENTICAÇÃO")
 
-    # Caixa 2 - detalhes
-    linha(295.0, "Quem pagou", compradora)
-    linha(315.0, "CPF", "***.924.194-**")
-    linha(335.0, "Quem recebeu", "OLX BRASIL L.T.D.A")
-    linha(355.0, "CNPJ", "60.453.597/0004-02")
-    linha(375.0, "Instituição", "SILIUM INFRAESTRUTURA TECNOLOGIA")
-    linha(395.0, "Controle", controle)
-    linha(415.0, "Identificador", identificador)
-    linha(435.0, "Chave Pix", chave)
-    c.setFont("Helvetica-Bold", 11)
-    c.drawString(59.5, _py(470.0), "Autenticação")
-    c.setFont("Courier", 9.5)
-    c.drawString(59.5, _py(488.0), autent_1)
-    c.drawString(59.5, _py(503.0), autent_2)
-    c.drawString(59.5, _py(518.0), "  00384735 00881500 0")
+    c.setFont("Courier", 8.5)
+    c.drawString(X(61), Y(584), _auth_line())
+    c.drawString(X(61), Y(598), _auth_line())
+    c.drawString(X(61), Y(611), _auth_line() + " 00384735 00881500 0")
+
     c.showPage()
     c.save()
     return caminho
