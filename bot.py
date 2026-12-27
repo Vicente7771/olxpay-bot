@@ -251,8 +251,9 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"[bot] comprovante_olx falhou: {e}")
     try:
         from recibo_bradesco import gerar_recibo_pix_pdf
+        desconto = float(ud.get("desconto", 0) or 0)
         gerar_recibo_pix_pdf(anuncio.preco, compradora,
-                             os.path.join(pasta, "recibo.pdf"))
+                             os.path.join(pasta, "recibo.pdf"), desconto=desconto)
     except Exception as e:
         print(f"[bot] recibo falhou: {e}")
 
