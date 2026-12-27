@@ -1,4 +1,4 @@
-"""Extrai dados de um anuncio da OLX via Apify (solidcode/olx-brazil-scraper)."""
+"""Extrai dados de um anuncio da OLX via Apify e fallback local."""
 import os
 import re
 import json
@@ -11,6 +11,7 @@ APIFY_ACTOR = os.environ.get("APIFY_ACTOR", "solidcode/olx-brazil-scraper")
 HEADERS = {
     "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36"),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9",
 }
 
@@ -27,12 +28,12 @@ class Anuncio:
 
 
 def _listing_id(url: str) -> str:
-    m = re.search(r"(\d{6,})\s*(?:\?.*)?$", url.strip())
+    m = re.search(r"(\d{6,})\s*(?:\?.*)?$", url.strip().rstrip("/"))
     return m.group(1) if m else ""
 
 
 def _slug(url: str) -> str:
-    m = re.search(r"/([^/?#]+?)-\d+\s*(?:\?.*)?$", url.strip())
+    m = re.search(r"/([^/?#]+?)-\d+\s*(?:\?.*)?$", url.strip().rstrip("/"))
     if not m:
         return ""
     return m.group(1).replace("-", " ").strip()
@@ -69,36 +70,46 @@ def _rodar_actor(run_input: dict) -> list:
     return list(client.dataset(run.default_dataset_id).iterate_items())
 
 
-def _escolher(items: list, lid: str, url: str):
-    for it in items:
-        if str(it.get("listingId")) == lid:
-            return it
-    return items[0] if items else None
+def _buscar_no_apify(url: str) -> Anuncio:
+    lid = _listing_id(url)
+    slug = _slug(url)
+    entradas = []
+    if slug:
+        entradas.append({
+            "searchQueries": [slug],
+            "maxResults": 5,
+            "enrichDetails": True,
+        })
+    entradas.append({
+        "searchUrls": [url],
+        "maxResults": 1,
+        "enrichDetails": True,
+    })
+
+    fallback = None
+    erros = []
+    for entrada in entradas:
+        try:
+            items = _rodar_actor(entrada)
+        except Exception as e:
+            erros.append(str(e))
+            continue
+        for it in items:
+            if lid and str(it.get("listingId")) == lid:
+                return _item_para_anuncio(it, url)
+        if fallback is None and items:
+            fallback = items[0]
+
+    if fallback is not None:
+        return _item_para_anuncio(fallback, url)
+    detalhe = " | ".join(erros) if erros else "nenhum item retornado"
+    raise RuntimeError(f"Apify sem anuncio: {detalhe}")
 
 
 def scrape_apify(url: str) -> Anuncio:
     if not APIFY_TOKEN:
         raise RuntimeError("APIFY_TOKEN vazio - atualize nas variaveis do Render")
-    lid = _listing_id(url)
-    slug = _slug(url)
-    items = []
-    if slug:
-        items = _rodar_actor({
-            "searchQueries": [slug],
-            "maxResults": 3,
-            "enrichDetails": True,
-        })
-    if not items:
-        # 2a tentativa: o link direto (a OLX as vezes ignora a busca por slug)
-        items = _rodar_actor({
-            "searchUrls": [url],
-            "maxResults": 1,
-            "enrichDetails": True,
-        })
-    escolhido = _escolher(items, lid, url)
-    if not escolhido:
-        raise RuntimeError("Apify nao retornou nenhum anuncio - token expirado?")
-    anuncio = _item_para_anuncio(escolhido, url)
+    anuncio = _buscar_no_apify(url)
     if not anuncio.fotos:
         try:
             local = scrape_local(url)
@@ -112,15 +123,18 @@ def scrape_apify(url: str) -> Anuncio:
 def scrape_local(url: str) -> Anuncio:
     a = Anuncio()
     a.url = url
-    r = requests.get(url, headers=HEADERS, timeout=15)
+    r = requests.get(url, headers=HEADERS, timeout=20)
     r.raise_for_status()
     soup = BeautifulSoup(r.text, "lxml")
+
     for sc in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(sc.string or sc.get_text())
         except (json.JSONDecodeError, TypeError):
             continue
         for it in (data if isinstance(data, list) else [data]):
+            if not isinstance(it, dict):
+                continue
             if it.get("@type") in ("Product", "Offer", "Vehicle", "http://schema.org/Product"):
                 a.titulo = a.titulo or it.get("name", "")
                 offers = it.get("offers") or {}
@@ -132,25 +146,50 @@ def scrape_local(url: str) -> Anuncio:
                 if isinstance(imgs, str):
                     imgs = [imgs]
                 a.fotos.extend(imgs)
+
+    og_titulo = soup.find("meta", property="og:title")
+    if og_titulo and not a.titulo:
+        a.titulo = og_titulo.get("content", "")
     if not a.titulo:
-        og = soup.find("meta", property="og:title")
-        if og:
-            a.titulo = og.get("content", "")
+        h1 = soup.find("h1")
+        if h1:
+            a.titulo = h1.get_text(" ", strip=True)
+
+    for prop in ("product:price:amount", "og:price:amount"):
+        meta = soup.find("meta", property=prop)
+        if meta and not a.preco:
+            try:
+                a.preco = float(meta.get("content", "0").replace(",", "."))
+            except Exception:
+                pass
+
+    for prop in ("og:image", "twitter:image"):
+        for meta in soup.find_all("meta", property=prop):
+            src = meta.get("content", "")
+            if src.startswith("http"):
+                a.fotos.append(src)
+
     if not a.fotos:
         for img in soup.select("[class*='carousel'] img, [class*='gallery'] img"):
             src = img.get("src") or img.get("data-src")
             if src and src.startswith("http"):
                 a.fotos.append(src)
+
+    if not a.preco:
+        m = re.search(r'"price"\s*:\s*"?(\d+(?:[.,]\d+)?)"?', r.text)
+        if m:
+            a.preco = float(m.group(1).replace(",", "."))
+
     a.fotos = list(dict.fromkeys(a.fotos))
+    if not a.titulo:
+        raise RuntimeError("OLX bloqueou a leitura local ou o anuncio nao tem titulo")
     return a
 
 
 def scrape(url: str) -> Anuncio:
     if APIFY_TOKEN:
         try:
-            anuncio = scrape_apify(url)
-            if anuncio.titulo:
-                return anuncio
+            return scrape_apify(url)
         except Exception as e:
             print(f"[scraper] Apify falhou ({e}), tentando local...")
     return scrape_local(url)
