@@ -3,7 +3,7 @@ import json
 import os
 from datetime import datetime
 
-from flask import Flask, request, send_from_directory, abort
+from flask import Flask, request, send_from_directory, abort, redirect
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "out")
@@ -48,7 +48,8 @@ def venda_barra(codigo):
 
 @app.route("/site/<codigo>")
 def venda(codigo):
-    return send_from_directory(_caminho_venda(codigo), "venda.html")
+    _caminho_venda(codigo)
+    return redirect(f"/site/{codigo}/")
 
 
 @app.route("/site/<codigo>/taxa")
