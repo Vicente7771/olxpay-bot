@@ -14,7 +14,7 @@ from telegram.ext import (
     ConversationHandler, ContextTypes, filters,
 )
 
-from scraper import Anuncio, scrape, scrape_manual
+from scraper import Anuncio, scrape
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "out")
@@ -25,8 +25,8 @@ SITE_URL = os.environ.get("SITE_URL", "https://olxpay-bot.onrender.com").rstrip(
 CHAT_OPERADOR = int(os.environ.get("CHAT_OPERADOR", "0") or 0)
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 
-(ST_LINK, ST_MANUAL, ST_COMPRADORA, ST_PIX, ST_TAXA,
- ST_DESCONTO, ST_FORMA, ST_QR, ST_QR_VALOR, ST_QR_CODIGO, ST_RESPONDER) = range(11)
+(ST_LINK, ST_COMPRADORA, ST_PIX, ST_TAXA,
+ ST_DESCONTO, ST_FORMA, ST_QR, ST_QR_VALOR, ST_QR_CODIGO, ST_RESPONDER) = range(10)
 
 
 def _codigo_venda() -> str:
@@ -74,52 +74,32 @@ async def novo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def recebeu_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
     url = update.message.text.strip()
     if "olx" not in url.lower():
-        await update.message.reply_text("⚠️ Isso não parece um link da OLX. Cola o link do anúncio:")
+        await update.message.reply_text("Envie o link do anuncio da OLX:")
         return ST_LINK
-    msg = await update.message.reply_text("⏳ Lendo o anúncio... (pode demorar até 1 minuto)")
+    msg = await update.message.reply_text("⏳ Lendo o anuncio...")
     try:
         anuncio = scrape(url)
         if not anuncio.titulo:
             raise RuntimeError("titulo vazio")
         context.user_data["anuncio"] = anuncio
         await msg.edit_text(
-            f"✅ <b>Link validado com sucesso!</b>\n\n"
+            f"✅ <b>Anuncio identificado!</b>\n\n"
             f"📦 {anuncio.titulo}\n"
             f"💰 {_moeda(anuncio.preco)}\n"
             f"📸 Fotos: {len(anuncio.fotos)}\n\n"
             f"👤 <b>Etapa 2/6 — Nome da compradora</b>\n\n"
-            f"Digite o nome da pessoa que está comprando:",
+            f"Digite o nome da pessoa que esta comprando:",
             parse_mode="HTML",
         )
         return ST_COMPRADORA
     except Exception as e:
         print(f"[bot] scrape falhou: {e}")
         await msg.edit_text(
-            "⚠️ Não consegui ler o anúncio automaticamente.\n\n"
-            "Me diga título e preço na mão:\n"
-            "Formato: <b>TITULO | PRECO</b>\n\nEx: <code>TV Samsung LED 32 | 550</code>",
+            "Não foi possível extrair o anuncio.\n\n"
+            "Mande <b>/novo</b> para tentar novamente.",
             parse_mode="HTML",
         )
-        return ST_MANUAL
-
-
-async def recebeu_manual(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    texto = update.message.text.strip()
-    try:
-        titulo, preco_txt = [p.strip() for p in texto.split("|", 1)]
-        preco = float(preco_txt.replace("R$", "").replace(",", ".").strip())
-    except Exception:
-        await update.message.reply_text("⚠️ Formato inválido. Use: <b>TITULO | PRECO</b>", parse_mode="HTML")
-        return ST_MANUAL
-    a = scrape_manual("")
-    a.titulo, a.preco = titulo, preco
-    context.user_data["anuncio"] = a
-    await update.message.reply_text(
-        f"✅ Anúncio registrado manualmente:\n📦 {titulo}\n💰 {_moeda(preco)}\n\n"
-        "👤 <b>Etapa 2/6 — Nome da compradora</b>\n\nDigite o nome da pessoa que está comprando:",
-        parse_mode="HTML",
-    )
-    return ST_COMPRADORA
+        return ConversationHandler.END
 
 
 async def recebeu_compradora(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -636,7 +616,6 @@ async def main_async():
                         CommandHandler("responder", responder_start)],
         states={
             ST_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_link)],
-            ST_MANUAL: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_manual)],
             ST_COMPRADORA: [MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_compradora)],
             ST_PIX: [MessageHandler(filters.PHOTO, recebeu_pix),
                      MessageHandler(filters.TEXT & ~filters.COMMAND, recebeu_pix)],
