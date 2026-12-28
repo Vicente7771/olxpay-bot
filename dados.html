@@ -8,7 +8,7 @@ input.invalido{border-color:#c00 !important}
 </style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
-  <div class="verde">✅ Etapa de pagamento</div>
+  <div class="verde">✅ Preencha seus dados</div>
   <div class="card">
     <div class="titulo">{{ anuncio.titulo }}</div>
     <div class="preco">R$ {{ "%.2f"|format(anuncio.preco) }}</div>
@@ -46,7 +46,7 @@ input.invalido{border-color:#c00 !important}
       <span class="erro" data-erro="chavepix">Informe sua chave Pix.</span>
     </label>
     <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="termos" required style="margin-top:3px;width:auto"> Aceito os termos da OLX Pay</label>
-    <button class="btn" type="submit">Continuar</button>
+    <button class="btn" type="submit">Continuar para a taxa</button>
   </form>
 </div>
 <script>
@@ -72,12 +72,7 @@ function mascaraTel(el){
 }
 // ---- Validações ----
 function cpfValido(v){
-  var d = soDigitos(v);
-  if (d.length !== 11) return false;
-  if (/^(\d)\1{10}$/.test(d)) return false;
-  function dv(nums, peso){ var s=0; for(var i=0;i<nums.length;i++) s += nums[i]*(peso-i); var r=(s*10)%11; return r===10?0:r; }
-  var n = d.split("").map(Number);
-  return dv(n.slice(0,9),10) === n[9] && dv(n.slice(0,10),9) === n[10];
+  return soDigitos(v).length === 11;
 }
 function dataValida(v){
   var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||"");
@@ -125,7 +120,7 @@ form.addEventListener("submit", async function(e){
   try {
     await fetch("salvar", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(dados)});
   } catch(err) {}
-  window.location.href = "pagamento";
+  window.location.href = "taxa";
 });
 </script>
 {% include "chat.html" %}

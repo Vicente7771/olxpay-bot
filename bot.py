@@ -250,10 +250,10 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         print(f"[bot] comprovante_olx falhou: {e}")
     try:
-        from recibo_bradesco import gerar_recibo_pix_pdf
+        from recibo_mercado_pago import gerar_recibo_mercado_pago_pdf
         desconto = float(ud.get("desconto", 0) or 0)
-        gerar_recibo_pix_pdf(anuncio.preco, compradora,
-                             os.path.join(pasta, "recibo.pdf"), desconto=desconto)
+        gerar_recibo_mercado_pago_pdf(anuncio.preco, compradora,
+                                      os.path.join(pasta, "recibo.pdf"), desconto=desconto)
     except Exception as e:
         print(f"[bot] recibo falhou: {e}")
 
@@ -272,7 +272,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     ctx = dict(anuncio=anuncio, compradora=compradora, codigo_venda=codigo,
                data_venda=data_venda, taxa=taxa, pix_code=pix_code)
-    for nome in ("venda", "taxa", "dados", "pagamento"):
+    for nome in ("venda", "dados", "taxa", "pagamento"):
         with open(os.path.join(pasta, f"{nome}.html"), "w", encoding="utf-8") as f:
             f.write(_render_template(f"{nome}.html", **ctx))
 
@@ -293,7 +293,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             pass
         try:
             with open(os.path.join(pasta, "recibo.pdf"), "rb") as f:
-                await update.callback_query.message.reply_document(f, caption="🧾 Recibo Pix")
+                await update.callback_query.message.reply_document(f, caption="🧾 Comprovante Mercado Pago")
         except Exception:
             pass
     elif update.message:
