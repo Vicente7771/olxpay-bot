@@ -3,58 +3,9 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;700;800;900&display=swap');
 * { box-sizing: border-box; }
 body { margin: 0; font-family: 'Poppins', Arial, Helvetica, sans-serif; background: #f4f4f4; color: #222; }
-
-/* Cabeçalho roxo com OLX e OLX Pay */
-.topo {
-  background: #6A32AD;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 14px 18px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  border-bottom: 0;
-}
-.logo {
-  background: #fff;
-  color: #6A32AD;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-family: 'Poppins', Arial, sans-serif;
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -1px;
-  text-transform: uppercase;
-  line-height: 1;
-}
-.selo {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 14px;
-  border-left: 1px solid rgba(255, 255, 255, .45);
-  color: #fff;
-  font-size: 0;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.selo::before {
-  content: "";
-  width: 22px;
-  height: 16px;
-  flex: 0 0 auto;
-  border: 2px solid #d8b4fe;
-  border-radius: 4px;
-  box-shadow: inset 0 4px 0 #d8b4fe;
-}
-.selo::after {
-  content: "OLX Pay";
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1;
-}
-
+.topo { background: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e5e5; }
+.logo { font-family: 'Poppins', Arial, sans-serif; color: #6A32AD; font-size: 30px; font-weight: 800; letter-spacing: -1.5px; text-transform: lowercase; }
+.selo { font-size: 13px; color: #1d7a45; font-weight: 700; }
 .wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 40px; }
 .verde { background: #dff3e4; color: #1d7a45; padding: 12px 14px; border-radius: 10px; font-weight: 700; margin-bottom: 14px; }
 .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 16px; margin-bottom: 14px; }

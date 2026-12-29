@@ -6,6 +6,7 @@ import os
 import random
 import string
 from datetime import datetime
+from zoneinfo import ZoneInfo
 import requests
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -237,7 +238,15 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     codigo = _codigo_venda()
     pasta = os.path.join(OUT, codigo)
     os.makedirs(pasta, exist_ok=True)
-    data_venda = datetime.now().strftime("%d de %B de %Y as %H:%M")
+    agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    meses = [
+        "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    ]
+    data_venda = (
+        f"{agora.day:02d} de {meses[agora.month - 1]} de {agora.year} "
+        f"às {agora:%H:%M}"
+    )
 
     _garantir_qr(codigo, pasta, ud)
     pix_code = ud.get("pix_code", f"OLXPAY-{codigo}")

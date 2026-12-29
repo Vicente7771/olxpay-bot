@@ -67,6 +67,21 @@ def pagamento(codigo):
     return send_from_directory(_caminho_venda(codigo), "pagamento.html")
 
 
+@app.route("/api/ollama", methods=["POST"])
+def ollama_route():
+    from ollama_service import chat
+
+    data = request.get_json(silent=True) or {}
+    mensagem = (data.get("mensagem") or "").strip()
+    if not mensagem:
+        return {"erro": "campo mensagem obrigatório"}, 400
+    try:
+        resposta = chat(mensagem)
+    except Exception:
+        return {"erro": "falha ao chamar o Ollama"}, 502
+    return {"resposta": resposta}, 200
+
+
 @app.route("/site/<codigo>/salvar", methods=["POST"])
 def salvar(codigo):
     pasta = _caminho_venda(codigo)

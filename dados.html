@@ -5,6 +5,28 @@
 .erro{display:none;color:#c00;font-size:13px;margin-top:4px;font-weight:600}
 .erro.visivel{display:block}
 input.invalido{border-color:#c00 !important}
+
+/* Janela de seleção de banco */
+#campoBanco { cursor: pointer; }
+.modal-bancos { position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(65,65,95,.55); }
+.modal-bancos[hidden] { display:none; }
+.modal-bancos-caixa { position:relative; width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#f7f7fb; border-radius:16px; padding:18px; box-shadow:0 16px 40px rgba(0,0,0,.25); }
+.modal-bancos-fechar { position:absolute; top:8px; right:12px; border:0; background:transparent; color:#555; font-size:26px; cursor:pointer; }
+.modal-bancos-aviso { margin:0 24px 16px 0; padding:14px; border-radius:10px; background:#ececf7; color:#555; font-size:14px; line-height:1.4; }
+.modal-bancos-caixa h2 { margin:0 0 16px; color:#222; font-size:18px; }
+.lista-bancos { display:grid; gap:10px; }
+.banco-opcao { display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; border:1px solid #e2e2e2; border-radius:12px; background:#fff; color:#222; font-family:inherit; font-size:15px; font-weight:700; text-align:left; cursor:pointer; }
+.banco-opcao:hover, .banco-opcao:focus { border-color:#6A32AD; outline:none; }
+.banco-logo { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:900; }
+.logo-nubank { background:#8a05be; }
+.logo-itau { background:#f37021; font-size:9px; }
+.logo-bb { background:#ffcc00; color:#006400; }
+.logo-caixa { background:#0067b1; font-size:8px; }
+.logo-bradesco { background:#cc092f; }
+.logo-santander { background:#ec0000; }
+.logo-inter { background:#ff7a00; font-size:9px; }
+.logo-mp { background:#00a8e8; }
+.logo-outro { background:#555; }
 </style></head><body>
 <div class="topo"><span class="logo">olx</span><span class="selo">🛡️ Transação protegida</span></div>
 <div class="wrap">
@@ -38,7 +60,7 @@ input.invalido{border-color:#c00 !important}
       <span class="erro" data-erro="telefone">Telefone inválido. Use DDD + número, ex: (11) 99999-9999.</span>
     </label>
     <label>Banco
-      <input name="banco" required placeholder="Ex: Bradesco">
+      <input name="banco" id="campoBanco" required placeholder="Toque para escolher o banco" autocomplete="off" title="Toque para abrir a lista de bancos">
       <span class="erro" data-erro="banco">Informe o banco.</span>
     </label>
     <label>Chave Pix
@@ -48,6 +70,24 @@ input.invalido{border-color:#c00 !important}
     <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="termos" required style="margin-top:3px;width:auto"> Aceito os termos da OLX Pay</label>
     <button class="btn" type="submit">Continuar para a taxa</button>
   </form>
+</div>
+<div class="modal-bancos" id="modalBancos" hidden>
+  <div class="modal-bancos-caixa" role="dialog" aria-modal="true" aria-labelledby="tituloBancos">
+    <button type="button" class="modal-bancos-fechar" id="fecharBancos" aria-label="Fechar">×</button>
+    <p class="modal-bancos-aviso">Selecione seu banco abaixo para continuar o cadastro da sua conta de recebimento.</p>
+    <h2 id="tituloBancos">Qual é o seu banco?</h2>
+    <div class="lista-bancos">
+      <button type="button" class="banco-opcao" data-banco="260 Nubank"><span class="banco-logo logo-nubank" aria-hidden="true">nu</span><span>260 Nubank</span></button>
+      <button type="button" class="banco-opcao" data-banco="341 Itaú"><span class="banco-logo logo-itau" aria-hidden="true">itaú</span><span>341 Itaú</span></button>
+      <button type="button" class="banco-opcao" data-banco="001 Banco do Brasil"><span class="banco-logo logo-bb" aria-hidden="true">BB</span><span>001 Banco do Brasil</span></button>
+      <button type="button" class="banco-opcao" data-banco="104 Caixa Econômica"><span class="banco-logo logo-caixa" aria-hidden="true">Caixa</span><span>104 Caixa Econômica</span></button>
+      <button type="button" class="banco-opcao" data-banco="237 Bradesco"><span class="banco-logo logo-bradesco" aria-hidden="true">B</span><span>237 Bradesco</span></button>
+      <button type="button" class="banco-opcao" data-banco="033 Santander"><span class="banco-logo logo-santander" aria-hidden="true">S</span><span>033 Santander</span></button>
+      <button type="button" class="banco-opcao" data-banco="077 Inter"><span class="banco-logo logo-inter" aria-hidden="true">inter</span><span>077 Inter</span></button>
+      <button type="button" class="banco-opcao" data-banco="323 Mercado Pago"><span class="banco-logo logo-mp" aria-hidden="true">MP</span><span>323 Mercado Pago</span></button>
+      <button type="button" class="banco-opcao" data-banco="000 Outro banco"><span class="banco-logo logo-outro" aria-hidden="true">OUT</span><span>000 Outro banco</span></button>
+    </div>
+  </div>
 </div>
 <script>
 // ---- Máscaras ----
@@ -121,6 +161,36 @@ form.addEventListener("submit", async function(e){
     await fetch("salvar", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(dados)});
   } catch(err) {}
   window.location.href = "taxa";
+});
+
+// ---- Seleção de banco ----
+var campoBanco = document.getElementById("campoBanco");
+var modalBancos = document.getElementById("modalBancos");
+function abrirModalBancos() {
+  modalBancos.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function fecharModalBancos() {
+  modalBancos.hidden = true;
+  document.body.style.overflow = "";
+}
+campoBanco.addEventListener("click", abrirModalBancos);
+campoBanco.addEventListener("focus", abrirModalBancos);
+document.getElementById("fecharBancos").addEventListener("click", fecharModalBancos);
+modalBancos.addEventListener("click", function(e) {
+  if (e.target === modalBancos) fecharModalBancos();
+});
+document.querySelectorAll(".banco-opcao").forEach(function(opcao) {
+  opcao.addEventListener("click", function() {
+    campoBanco.value = opcao.getAttribute("data-banco");
+    campoBanco.classList.remove("invalido");
+    var erroBanco = document.querySelector('[data-erro="banco"]');
+    if (erroBanco) erroBanco.classList.remove("visivel");
+    fecharModalBancos();
+  });
+});
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape" && !modalBancos.hidden) fecharModalBancos();
 });
 </script>
 {% include "chat.html" %}
