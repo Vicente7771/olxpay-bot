@@ -1,9 +1,14 @@
 """Gera o comprovante do Mercado Pago a partir do PDF de referência."""
+import random
+import string
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import pymupdf
+try:
+    import pymupdf
+except ImportError:
+    import fitz as pymupdf
 
 BASE = Path(__file__).resolve().parent
 MODELO = BASE / "comprobante.pdf"
@@ -14,11 +19,16 @@ MESES = [
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ]
 
-# Áreas do PDF de referência onde estão a data e os nomes antigos.
-AREA_DATA = pymupdf.Rect(35, 96, 330, 122)
-AREA_COMPRADORA = pymupdf.Rect(35, 272, 300, 294)
-AREA_RECEBEDOR = pymupdf.Rect(35, 350, 300, 372)
-AREA_CNPJ = pymupdf.Rect(35, 386, 300, 410)
+RECEBEDOR = "OLX BRASIL L.T.D.A"
+CNPJ_RECEBEDOR = "60453597000402"
+
+
+def _moeda(valor):
+    valor = float(valor)
+    texto = f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    if texto.endswith(",00"):
+        texto = texto[:-3]
+    return f"R$ {texto}"
 
 
 def _data_hora():
@@ -29,68 +39,91 @@ def _data_hora():
     )
 
 
-def _inserir_texto(page, area, texto, tamanho, fonte="helv"):
-    """Insere o textoReducindo a fonte se o nome for muito longo."""
-    for tamanho_atual in range(tamanho, 7, -1):
-        resultado = page.insert_textbox(
-            area,
-            texto,
-            fontname=fonte,
-            fontsize=tamanho_atual,
-            color=(0, 0, 0),
-            align=0,
-        )
-        if resultado >= 0:
-            return
-
-    page.insert_textbox(
-        area,
-        texto[:60],
-        fontname=fonte,
-        fontsize=8,
-        color=(0, 0, 0),
-        align=0,
-    )
+def _id_transacao():
+    chars = string.ascii_letters + string.digits
+    return "PPJP" + "".join(random.choices(chars, k=24))
 
 
-def _abrir_comprovante(nome_compradora):
-    if not MODELO.exists():
-        raise FileNotFoundError(
-            f"Arquivo de referência não encontrado: {MODELO}"
-        )
+def _id_pix():
+    chars = string.ascii_letters + string.digits
+    return "E" + "".join(random.choices(chars, k=31))
 
-    doc = pymupdf.open(str(MODELO))
+
+def _preencher(doc, valor_produto, nome_pagador, desconto):
     page = doc[0]
+    nome = (nome_pagador or "").strip() or "CLIENTE"
 
-    for area in (
-        AREA_DATA,
-        AREA_COMPRADORA,
-        AREA_RECEBEDOR,
-        AREA_CNPJ,
-    ):
+    valor = float(valor_produto or 0)
+    percentual = min(100.0, max(0.0, float(desconto or 0)))
+    valor_pago = max(0.0, valor - valor * percentual / 100)
+
+    # Áreas do PDF de referência. A logo e os demais elementos são preservados.
+    campos = [
+        (
+            pymupdf.Rect(35, 96, 330, 122),
+            (40.4, 113),
+            _data_hora(),
+            "helv",
+            14,
+        ),
+        (
+            pymupdf.Rect(35, 272, 300, 294),
+            (41.6, 289),
+            nome,
+            "hebo",
+            14,
+        ),
+        (
+            pymupdf.Rect(35, 350, 300, 372),
+            (41.6, 367),
+            RECEBEDOR,
+            "hebo",
+            14,
+        ),
+        (
+            pymupdf.Rect(35, 386, 300, 410),
+            (41.6, 403),
+            f"CNPJ: {CNPJ_RECEBEDOR}",
+            "helv",
+            12,
+        ),
+        (
+            pymupdf.Rect(10, 160, 180, 205),
+            (16, 199),
+            _moeda(valor_pago),
+            "helv",
+            28,
+        ),
+        (
+            pymupdf.Rect(10, 474, 340, 498),
+            (16, 491),
+            _id_transacao(),
+            "helv",
+            14,
+        ),
+        (
+            pymupdf.Rect(10, 562, 340, 586),
+            (16, 579),
+            _id_pix(),
+            "helv",
+            10,
+        ),
+    ]
+
+    for area, _, _, _, _ in campos:
         page.add_redact_annot(area, fill=(1, 1, 1))
 
-    page.apply_redactions()
+    # Não remove imagens nem gráficos; remove somente os textos antigos.
+    page.apply_redactions(images=0, graphics=0)
 
-    nome = (nome_compradora or "").strip() or "CLIENTE"
-
-    _inserir_texto(page, AREA_DATA, _data_hora(), 14)
-    _inserir_texto(page, AREA_COMPRADORA, nome, 14, "hebo")
-    _inserir_texto(
-        page,
-        AREA_RECEBEDOR,
-        "OLX BRASIL L.T.D.A",
-        14,
-        "hebo",
-    )
-    _inserir_texto(
-        page,
-        AREA_CNPJ,
-        "CNPJ: 60453597000402",
-        12,
-    )
-
-    return doc
+    for _, ponto, texto, fonte, tamanho in campos:
+        page.insert_text(
+            ponto,
+            str(texto),
+            fontname=fonte,
+            fontsize=tamanho,
+            color=(0, 0, 0),
+        )
 
 
 def gerar_recibo_mercado_pago_pdf(
@@ -99,12 +132,17 @@ def gerar_recibo_mercado_pago_pdf(
     caminho,
     desconto=0.0,
 ):
-    """Gera o PDF sem alterar valor e demais dados do documento de referência."""
-    doc = _abrir_comprovante(nome_pagador)
+    if not MODELO.exists():
+        raise FileNotFoundError(
+            f"Arquivo de referência não encontrado: {MODELO}"
+        )
 
+    destino = Path(caminho)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+
+    doc = pymupdf.open(str(MODELO))
     try:
-        destino = Path(caminho)
-        destino.parent.mkdir(parents=True, exist_ok=True)
+        _preencher(doc, valor_produto, nome_pagador, desconto)
 
         if destino.exists():
             destino.unlink()
@@ -113,4 +151,53 @@ def gerar_recibo_mercado_pago_pdf(
     finally:
         doc.close()
 
-    return caminho
+    return str(destino)
+
+
+def gerar_recibo_mercado_pago_png(
+    valor_produto,
+    nome_pagador,
+    caminho,
+    desconto=0.0,
+):
+    destino = Path(caminho)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    pdf_destino = destino.with_suffix(".pdf")
+
+    # Gera o PDF e usa exatamente o mesmo arquivo para criar o PNG.
+    gerar_recibo_mercado_pago_pdf(
+        valor_produto,
+        nome_pagador,
+        str(pdf_destino),
+        desconto=desconto,
+    )
+
+    doc = pymupdf.open(str(pdf_destino))
+    try:
+        pixmap = doc[0].get_pixmap(
+            matrix=pymupdf.Matrix(2, 2),
+            alpha=False,
+        )
+
+        if destino.exists():
+            destino.unlink()
+
+        pixmap.save(str(destino))
+    finally:
+        doc.close()
+
+    return str(destino)
+
+
+def gerar_recibo_pix_pdf(
+    valor,
+    nome_compradora,
+    caminho,
+    desconto=0.0,
+):
+    return gerar_recibo_mercado_pago_pdf(
+        valor,
+        nome_compradora,
+        caminho,
+        desconto=desconto,
+    )
