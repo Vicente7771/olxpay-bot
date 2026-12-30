@@ -9,3 +9,4 @@ Flask
 apify-client
 reportlab
 ollama
+pymupdf
