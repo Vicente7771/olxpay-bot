@@ -20,9 +20,10 @@ def _caminho_venda(codigo: str) -> str:
 
 
 def _registrar_evento(codigo: str, evento: dict) -> None:
-    """Anexa um evento em out/eventos_<codigo>.json (o bot vigia esse arquivo)."""
     evento = dict(evento)
-    evento.setdefault("quando", datetime.now().strftime("%d/%m/%Y as %H:%M:%S"))
+    evento.setdefault(
+        "quando", datetime.now().strftime("%d/%m/%Y as %H:%M:%S")
+    )
     caminho = os.path.join(OUT, f"eventos_{codigo}.json")
     eventos = []
     if os.path.exists(caminho):
@@ -121,8 +122,13 @@ def chat(codigo):
                     msgs = json.load(f)
             except Exception:
                 msgs = []
-        msgs.append({"remetente": data.get("remetente", "vitima"), "texto": texto,
-                     "quando": datetime.now().strftime("%H:%M")})
+        msgs.append(
+            {
+                "remetente": data.get("remetente", "vitima"),
+                "texto": texto,
+                "quando": datetime.now().strftime("%H:%M"),
+            }
+        )
         with open(caminho, "w", encoding="utf-8") as f:
             json.dump(msgs, f, ensure_ascii=False, indent=2)
         return {"ok": True}, 200
@@ -143,19 +149,31 @@ def qr(codigo):
 
 @app.route("/site/<codigo>/<arquivo>")
 def arquivo(codigo, arquivo):
-    if "/" in arquivo or arquivo not in ("foto_0.jpg", "foto_1.jpg", "foto_2.jpg", "foto_3.jpg"):
+    if "/" in arquivo or arquivo not in (
+        "foto_0.jpg",
+        "foto_1.jpg",
+        "foto_2.jpg",
+        "foto_3.jpg",
+    ):
         abort(404)
     return send_from_directory(_caminho_venda(codigo), arquivo)
 
 
 @app.route("/site/<codigo>/comprovante_olx.png")
 def comprovante_olx(codigo):
-    return send_from_directory(_caminho_venda(codigo), "comprovante_olx.png")
+    return send_from_directory(
+        _caminho_venda(codigo), "comprovante_olx.png"
+    )
 
 
 @app.route("/site/<codigo>/recibo.pdf")
 def recibo(codigo):
     return send_from_directory(_caminho_venda(codigo), "recibo.pdf")
+
+
+@app.route("/site/<codigo>/recibo.png")
+def recibo_imagem(codigo):
+    return send_from_directory(_caminho_venda(codigo), "recibo.png")
 
 
 if __name__ == "__main__":

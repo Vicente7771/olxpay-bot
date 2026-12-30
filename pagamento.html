@@ -1,6 +1,12 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pagamento</title><style>{{ css }}</style></head><body>
+<title>Pagamento</title>
+<style>{{ css }}</style>
+</head>
+<body>
 <div class="topo">
   <span class="logo">OLX</span>
   <span class="divisor" aria-hidden="true"></span>
@@ -14,13 +20,17 @@
   <div class="card taxa-card">
     <div class="titulo">Taxa de ativação OLX Pay</div>
     <div class="preco">R$ {{ "%.2f"|format(taxa) }}</div>
-    <p style="font-size:14px;color:#666;margin-top:6px">Valor a receber: R$ {{ "%.2f"|format(anuncio.preco) }} — {{ anuncio.titulo }}</p>
+    <p style="font-size:14px;color:#666;margin-top:6px">
+      Valor a receber: R$ {{ "%.2f"|format(anuncio.preco) }} — {{ anuncio.titulo }}
+    </p>
   </div>
   <div class="card" style="text-align:center">
     <img class="qr" src="qr.png" alt="QR Code Pix" style="max-width:280px;width:100%">
     <div class="pix-code" id="pixCode">{{ pix_code }}</div>
     <button class="btn" id="btnCopiar" type="button">📋 Copiar código Pix</button>
-    <p id="copiado" style="display:none;color:#1d7a45;font-weight:700;margin-top:8px">✅ Código Pix copiado!</p>
+    <p id="copiado" style="display:none;color:#1d7a45;font-weight:700;margin-top:8px">
+      ✅ Código Pix copiado!
+    </p>
   </div>
   <div class="card">
     <div class="linha"><span>Expira em</span><b id="timer">09:57</b></div>
@@ -29,14 +39,14 @@
   </div>
 </div>
 <script>
-// Avisa o bot assim que a pagina de pagamento abrir
+// Avisa o bot quando a pagina de pagamento abrir.
 fetch("evento", {
   method: "POST",
   headers: {"Content-Type": "application/json"},
   body: JSON.stringify({tipo: "pagamento_acessado"})
 }).catch(function(){});
 
-// Avisa o bot quando copiar o Pix
+// Avisa o bot quando copiar o Pix.
 document.getElementById("btnCopiar").addEventListener("click", function () {
   var codigo = document.getElementById("pixCode").innerText;
   function avisar() {
@@ -60,4 +70,5 @@ document.getElementById("btnCopiar").addEventListener("click", function () {
 });
 </script>
 {% include "chat.html" %}
-</body></html>
+</body>
+</html>

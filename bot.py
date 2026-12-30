@@ -34,7 +34,6 @@ SITE_URL = os.environ.get(
 ).rstrip("/")
 CHAT_OPERADOR = int(os.environ.get("CHAT_OPERADOR", "0") or 0)
 
-# IDs dos adms do bot. Podem ser alterados pela variável ADMIN_IDS no Render.
 _admin_ids_env = os.environ.get("ADMIN_IDS") or "8897229820,8414909629"
 ADMIN_IDS = {
     int(x.strip())
@@ -108,7 +107,6 @@ def _status_membro(membro) -> str:
 
 
 async def _autorizar_grupo(update: Update) -> bool:
-    """Em grupos, só permite comandos de adms e em grupos já ativados."""
     chat = update.effective_chat
     if not chat or chat.type not in ("group", "supergroup"):
         return True
@@ -365,6 +363,24 @@ def _baixar_fotos(anuncio, pasta: str) -> list:
     return locais
 
 
+async def _enviar_recibo_pix(mensagem, pasta: str):
+    """Envia o recibo junto com o link, usando PDF se o PNG falhar."""
+    try:
+        with open(os.path.join(pasta, "recibo.png"), "rb") as f:
+            await mensagem.reply_photo(f, caption="🧾 Comprovante Pix")
+        return
+    except Exception as e:
+        print(f"[bot] envio do recibo PNG falhou: {e}")
+
+    try:
+        with open(os.path.join(pasta, "recibo.pdf"), "rb") as f:
+            await mensagem.reply_document(
+                f, caption="🧾 Comprovante Mercado Pago"
+            )
+    except Exception as e:
+        print(f"[bot] envio do recibo PDF falhou: {e}")
+
+
 async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ud = context.user_data
     anuncio: Anuncio = ud["anuncio"]
@@ -398,6 +414,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pix_code = ud.get("pix_code", f"OLXPAY-{codigo}")
     desconto = float(ud.get("desconto", 0) or 0)
 
+    # Os comprovantes são gerados junto com a venda e o link do site.
     try:
         from comprovantes import gerar_comprovante_olx
 
@@ -420,7 +437,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             desconto=desconto,
         )
     except Exception as e:
-        print(f"[bot] recibo falhou: {e}")
+        print(f"[bot] recibo PDF falhou: {e}")
 
     try:
         from recibo_pix_imagem import gerar_recibo_pix_png
@@ -432,7 +449,7 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             desconto=desconto,
         )
     except Exception as e:
-        print(f"[bot] recibo_imagem falhou: {e}")
+        print(f"[bot] recibo PNG falhou: {e}")
 
     chat_origem = None
     try:
@@ -486,34 +503,24 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     if update.callback_query:
-        await update.callback_query.message.reply_text(
-            texto, parse_mode="HTML"
-        )
+        mensagem = update.callback_query.message
+        await mensagem.reply_text(texto, parse_mode="HTML")
+
         try:
             with open(
                 os.path.join(pasta, "comprovante_olx.png"), "rb"
             ) as f:
-                await update.callback_query.message.reply_photo(
+                await mensagem.reply_photo(
                     f, caption="🧾 Comprovante OLX"
                 )
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[bot] envio do comprovante OLX falhou: {e}")
 
-        try:
-            with open(os.path.join(pasta, "recibo.png"), "rb") as f:
-                await update.callback_query.message.reply_photo(
-                    f, caption="🧾 Comprovante Pix"
-                )
-        except Exception:
-            try:
-                with open(os.path.join(pasta, "recibo.pdf"), "rb") as f:
-                    await update.callback_query.message.reply_document(
-                        f, caption="🧾 Comprovante Mercado Pago"
-                    )
-            except Exception:
-                pass
+        # Envio junto com o link, sem esperar a vítima pagar.
+        await _enviar_recibo_pix(mensagem, pasta)
     elif update.message:
         await update.message.reply_text(texto, parse_mode="HTML")
+        await _enviar_recibo_pix(update.message, pasta)
 
 
 async def cancelar(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -586,7 +593,7 @@ async def checar_eventos(app):
                     )
                 elif tipo == "pagamento_acessado":
                     texto = (
-                        f"💳 <b>ENTROU NA PÁGINA DE PAYMENT</b>\n"
+                        f"💳 <b>ENTROU NA PÁGINA DE PAGAMENTO</b>\n"
                         f"📦 Código: <b>{codigo}</b>\n"
                         f"🕒 {quando}"
                     )
@@ -890,7 +897,6 @@ async def responder_recebe(
 
 
 async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Somente os adms cadastrados podem ativar o bot em um grupo."""
     chat = update.effective_chat
     if not chat or chat.type not in ("group", "supergroup"):
         await update.message.reply_text(
@@ -917,7 +923,6 @@ async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def bot_adicionado_ao_grupo(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ):
-    """Controla a entrada do bot em grupos e avisa quem pode ativá-lo."""
     membro = update.my_chat_member
     if not membro:
         return
