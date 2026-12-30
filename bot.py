@@ -107,21 +107,19 @@ def _status_membro(membro) -> str:
 
 
 async def _autorizar_grupo(update: Update) -> bool:
+    """
+    Antes da ativacao, bloqueia o grupo.
+    Depois da ativacao, libera TODOS os membros do grupo.
+    SOMENTE o comando /ativar verifica se o usuario e adm.
+    """
     chat = update.effective_chat
     if not chat or chat.type not in ("group", "supergroup"):
         return True
 
-    usuario = update.effective_user
-    if not usuario or usuario.id not in ADMIN_IDS:
-        await update.effective_message.reply_text(
-            "🔒 Acesso negado. Somente os adms cadastrados podem usar o bot neste grupo."
-        )
-        return False
-
     if chat.id not in _grupos_ativos():
         await update.effective_message.reply_text(
             "🔒 Bot ainda não ativado neste grupo. "
-            "Um adm cadastrado deve enviar /ativar."
+            "Contate um adm cadastrado para usar /ativar."
         )
         return False
 
@@ -516,7 +514,6 @@ async def gerar_tudo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception as e:
             print(f"[bot] envio do comprovante OLX falhou: {e}")
 
-        # Envio junto com o link, sem esperar a vítima pagar.
         await _enviar_recibo_pix(mensagem, pasta)
     elif update.message:
         await update.message.reply_text(texto, parse_mode="HTML")
@@ -897,6 +894,7 @@ async def responder_recebe(
 
 
 async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Somente um adm cadastrado pode ativar o bot no grupo."""
     chat = update.effective_chat
     if not chat or chat.type not in ("group", "supergroup"):
         await update.message.reply_text(
@@ -907,7 +905,7 @@ async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     usuario = update.effective_user
     if not usuario or usuario.id not in ADMIN_IDS:
         await update.message.reply_text(
-            "🔒 Acesso negado. Somente os adms cadastrados podem "
+            "🔒 Acesso negado. Somente um adm cadastrado pode "
             "ativar o bot neste grupo."
         )
         return
@@ -916,13 +914,15 @@ async def ativar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     grupos.add(chat.id)
     _salvar_grupos_ativos(grupos)
     await update.message.reply_text(
-        "✅ Bot ativado neste grupo! Use /novo para começar uma venda."
+        "✅ Bot ativado neste grupo!\n\n"
+        "Agora todos os membros do grupo podem usar os comandos."
     )
 
 
 async def bot_adicionado_ao_grupo(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ):
+    """Controla a entrada do bot em grupos e avisa quem pode ativá-lo."""
     membro = update.my_chat_member
     if not membro:
         return
