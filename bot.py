@@ -19,7 +19,7 @@ from telegram.ext import (
     ConversationHandler,
     ContextTypes,
     filters,
-    MyChatMemberHandler,
+    ChatMemberHandler,
 )
 
 from scraper import Anuncio, scrape
@@ -1073,7 +1073,7 @@ async def main_async():
         allow_reentry=True,
     )
 
-    app.add_handler(MyChatMemberHandler(bot_adicionado_ao_grupo))
+    app.add_handler(ChatMemberHandler(bot_adicionado_ao_grupo))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("ativar", ativar))
     app.add_handler(conv)
